@@ -10,6 +10,7 @@ python3 -m unittest discover -s ci -p 'test_approved_sprite_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_release_request_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_latest_approved_source.py' -v
 python3 -m unittest discover -s ci -p 'test_dispatch_approved_sprite.py' -v
+python3 -m unittest discover -s ci -p 'test_prepare_approved_sprite_release.py' -v
 # Guard the approved sprite release contract against regression.
 python3 - <<'PY'
 import pathlib, re
@@ -72,7 +73,7 @@ for term in required:
 print("GODOT_WEB_ONLY_CACHE_FALLBACK_CONTRACT_PASS")
 PY
 # Fail fast on Playwright syntax errors before costly private Godot import.
-python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py ci/latest_approved_source.py
+python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py ci/latest_approved_source.py ci/prepare_approved_sprite_release.py
 if grep -R -nE '(ghp_|github_pat_|ghs_)[A-Za-z0-9_]{20,}' ci .github docs README.md; then
   echo "::error::Possible hardcoded GitHub credential."
   exit 1
