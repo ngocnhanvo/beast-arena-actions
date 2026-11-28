@@ -29,6 +29,24 @@ for term in required:
     assert term in workflow, "sprite release contract lost: " + term
 print("SPRITE_RELEASE_SOURCE_PIN_CONTRACT_PASS")
 PY
+# Scheduled QA may inspect the latest PRIVATE main, but it must NEVER
+# auto-publish unreviewed art to canonical Pages, even when auto-deploy
+# repository variables are configured. Manual publication is opt-in only.
+python3 - <<'PY'
+from pathlib import Path
+import re
+w = Path(".github/workflows/build.yml").read_text()
+block = re.search(r"      - name: Upload Web game as PUBLIC GitHub Pages artifact.*?(?=      - name: Upload to PRIVATE repo release)", w, re.S)
+assert block is not None, "missing controlled Pages upload step"
+upload = block.group(0)
+required = "if: steps.change-gate.outputs.skip_build != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true))"
+assert required in upload, "Pages upload must require authorized push or explicit manual consent"
+assert "github.event_name == 'schedule'" not in upload.split("if: ", 1)[1].split("\n", 1)[0], "schedule must not deploy Pages"
+assert "vars.AUTO_DEPLOY_PAGES" not in upload.split("if: ", 1)[1].split("\n", 1)[0], "manual false must not be overridden by repo variable"
+assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$CACHE_HIT" == "true" ]]' in w
+assert "PAGES_CACHE_HIT" not in w
+print("SCHEDULED_PRIVATE_MAIN_NONDEPLOY_CONTRACT_PASS")
+PY
 # Sprite-only Web template cache must never disable the full Windows build.
 # Both cache misses must retain installer fallback and strict artifact check.
 python3 - <<'PY'

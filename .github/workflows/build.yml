@@ -101,8 +101,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # inspect immutable approval commits; no PRIVATE art in this git history
           path: pipeline
-      # Public push releases the exact pinned approved sprite, regardless of
-      # later PRIVATE docs-only checkpoints. Hourly/manual full QA uses main.
+      # Public pushes rebuild the latest approved one-file sprite release;
+      # hourly QA and explicitly requested non-sprite manual QA inspect main,
+      # but hourly checks MUST NEVER publish that potentially unapproved source.
       - name: Resolve immutable Private game revision
         id: source-ref
         shell: bash
@@ -198,23 +199,18 @@ jobs:
         with:
           path: .ci-success.txt
           key: beast-arena-success-${{ steps.source-sha.outputs.sha }}
-      - name: Check successful Pages cache for source SHA
-        id: pages-cache
-        if: github.event_name == 'schedule'
-        uses: actions/cache/restore@v4
-        with:
-          path: .ci-pages-success.txt
-          key: beast-arena-pages-success-${{ steps.source-sha.outputs.sha }}
       - name: Determine whether to rebuild
         id: change-gate
         shell: bash
         env:
           CACHE_HIT: ${{ steps.built-cache.outputs.cache-hit }}
-          PAGES_CACHE_HIT: ${{ steps.pages-cache.outputs.cache-hit }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$CACHE_HIT" == "true" && "$PAGES_CACHE_HIT" == "true" ]]; then
+          # Hourly run is a read-only QA check, NOT an art publishing path.
+          # Its successful compiled-source cache is sufficient for an hourly
+          # skip; Pages freshness is only checked by approved deployments.
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$CACHE_HIT" == "true" ]]; then
             echo "skip_build=true" >> "$GITHUB_OUTPUT"
-            echo "Both compile and Pages deployment succeeded for this source commit."
+            echo "Approved-source Pages state is not changed by hourly QA."
           else
             echo "skip_build=false" >> "$GITHUB_OUTPUT"
           fi
@@ -424,9 +420,10 @@ jobs:
           zip -qr "$GITHUB_WORKSPACE/beast-arena-windows.zip" windows
       - name: Upload Web game as PUBLIC GitHub Pages artifact (explicit opt-in)
         id: upload_pages
-        # Owner explicitly enabled public Pages publishing on 2026-11-25.
-        # Auto-deploy on CI-repository pushes; manual runs remain opt-in.
-        if: steps.change-gate.outputs.skip_build != 'true' && ((github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true) || github.event_name == 'push' || github.event_name == 'schedule' || vars.AUTO_DEPLOY_PAGES == 'true')
+        # Only Public CI pushes (pinned approved release) or explicit manual
+        # deploy_pages=true may publish; hourly scheduled QA NEVER publishes
+        # Private main, even when AUTO_DEPLOY_PAGES variable is configured.
+        if: steps.change-gate.outputs.skip_build != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true))
         uses: actions/upload-pages-artifact@v4
         with:
           path: game/build/web
