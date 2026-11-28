@@ -37,12 +37,26 @@ def main():
                 page.wait_for_timeout(1200)
             else:
                 raise AssertionError("Owner Physics V2 Pages is not HTTP 200")
-            if page.url != OWNER:
-                raise AssertionError("User URL changed or gained query parameters")
             canvas = page.locator("canvas#canvas").first
             if not canvas.count():
                 canvas = page.locator("canvas").first
             canvas.wait_for(state="visible", timeout=120000)
+            if os.environ.get("BEAST_REQUIRE_FRESH_RELEASE") == "1":
+                guard = page.wait_for_function(
+                    "() => {const s=window.__beastReleaseGuard;"
+                    "return s && s.status==='current' ? s.release : false;}",
+                    timeout=40000).json_value()
+                report["release_guard"] = guard
+                expected_sha = os.environ.get("BEAST_EXPECT_SOURCE_SHA", "")
+                if expected_sha and guard.get("source_sha") != expected_sha:
+                    raise AssertionError("Versioned game SHA mismatch")
+                if not guard.get("pack", "").startswith("index."):
+                    raise AssertionError("Immutable PCK missing")
+                pack_resp = page.request.get(OWNER + guard["pack"], timeout=20000)
+                if pack_resp.status != 200:
+                    raise AssertionError("Versioned PCK HTTP " + str(pack_resp.status))
+            if page.url != OWNER:
+                raise AssertionError("Owner URL is not exact canonical URL")
             start = await_proof(page, "s.ready === true && s.controls_v2 === true", 120000)
             expected = os.environ.get("BEAST_EXPECT_SOURCE_SHA", "")
             if expected and start.get("source_sha") != expected:

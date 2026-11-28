@@ -1,4 +1,5 @@
 name: Beast Arena - Godot CI (public runner)
+run-name: ${{ inputs.sprite_release == true && format('Sprite release {0}', inputs.private_source_sha) || github.event.head_commit.message || 'Godot CI' }}
 
 on:
   push:
@@ -8,6 +9,16 @@ on:
     - cron: "17 * * * *"  # hourly check; no private-repo Actions minutes
   workflow_dispatch:
     inputs:
+      sprite_release:
+        description: "Publish approved sprite in one run; private source SHA required"
+        required: false
+        default: false
+        type: boolean
+      private_source_sha:
+        description: "Exact 40-hex Private game SHA for sprite_release"
+        required: false
+        default: ""
+        type: string
       deploy_pages:
         description: "Publish Web game publicly on GitHub Pages (asset/script disclosure)"
         required: true
@@ -84,7 +95,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/beast-arena
-          ref: main
+          ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && inputs.private_source_sha) || 'main' }}
           token: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
           persist-credentials: false
           path: game
@@ -176,9 +187,27 @@ jobs:
       - name: Choose sprite-only fastlane and validate source revision
         id: lane
         shell: bash
+        env:
+          SPRITE_RELEASE: ${{ inputs.sprite_release }}
+          PRIVATE_SOURCE_SHA: ${{ inputs.private_source_sha }}
+          MANUAL_DEPLOY: ${{ inputs.deploy_pages }}
         run: |
           set -euo pipefail
           echo "fastlane=false" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]; then
+            EXPECTED="$PRIVATE_SOURCE_SHA"
+            ACTUAL="$(git -C game rev-parse HEAD)"
+            if [[ ! "$EXPECTED" =~ ^[0-9a-f]{40}$ || "$EXPECTED" != "$ACTUAL" ]]; then
+              echo "::error::Invalid private approved source SHA: expected=$EXPECTED actual=$ACTUAL"
+              exit 1
+            fi
+            if [[ "$MANUAL_DEPLOY" != "true" ]]; then
+              echo "::error::Sprite release must have deploy_pages=true."
+              exit 1
+            fi
+            echo "fastlane=true" >> "$GITHUB_OUTPUT"
+            echo "### One-trigger approved sprite SHA $ACTUAL" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [[ "$GITHUB_EVENT_NAME" == "push" && -f pipeline/ci/sprite-release-source.sha ]]; then
             EXPECTED="$(tr -d '[:space:]' < pipeline/ci/sprite-release-source.sha)"
             ACTUAL="$(git -C game rev-parse HEAD)"
@@ -317,6 +346,17 @@ jobs:
           test -s game/build/web/physics-v2/index.wasm
           test -s game/build/web/physics-v2/index.pck
           echo "Isolated Physics V2 Web preview exported to /physics-v2/."
+      - name: Version Godot Web pack and add browser freshness guard
+        if: steps.change-gate.outputs.skip_build != 'true'
+        env:
+          SOURCE: ${{ steps.source-sha.outputs.sha }}
+        run: |
+          python3 pipeline/ci/version_web_export.py \
+            --dir game/build/web/physics-v2 \
+            --source-sha "$SOURCE" \
+            --pipeline-sha "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID"
+          test -s game/build/web/physics-v2/release.json
 
       - name: Package compiled exports only
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
@@ -481,18 +521,18 @@ jobs:
       # Approved sprite pushes run real no-query browser QA in this SAME Pages runner.
       # The independent E2E workflow is retained for scheduled/manual full suites.
       - name: Checkout matching owner-path assertions
-        if: github.event_name == 'push' && needs.build.outputs.fastlane == 'true' && success()
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Setup Python for fast owner-path proof
-        if: github.event_name == 'push' && needs.build.outputs.fastlane == 'true' && success()
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install browser harness (reuse runner Chrome when present)
-        if: github.event_name == 'push' && needs.build.outputs.fastlane == 'true' && success()
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check "playwright==1.56.0" "Pillow==11.3.0"
@@ -504,12 +544,13 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
       - name: Verify real canonical G and ALL 4 rendered frames
-        if: github.event_name == 'push' && needs.build.outputs.fastlane == 'true' && success()
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
         env:
           BEAST_EXPECT_SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          BEAST_REQUIRE_FRESH_RELEASE: "1"
         run: python ci/playwright_canonical_controls.py
       - name: Upload fastlane canonical browser report
-        if: always() && github.event_name == 'push' && needs.build.outputs.fastlane == 'true'
+        if: always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: beast-arena-fastlane-browser-proof

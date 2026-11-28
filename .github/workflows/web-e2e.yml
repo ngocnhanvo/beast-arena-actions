@@ -22,7 +22,7 @@ jobs:
     # In that case no NEW Web PCK was deployed and E2E must be SKIPPED,
     # not incorrectly compared to the schedule's fresh run ID.
     # Browser QA on push now occurs in the Pages job. Retain manual/scheduled E2E.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'push')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'push' && !startsWith(github.event.workflow_run.display_title, 'Sprite release '))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
