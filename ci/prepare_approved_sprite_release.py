@@ -148,7 +148,12 @@ def main():
                         help="one-file commit + push via authorized local git identity")
     parser.add_argument("--allow-redeploy", action="store_true",
                         help="explicit repeat of same already-requested SHA")
+    parser.add_argument("--wait", action="store_true",
+                        help="after an authorized --push, watch exact parent+child through Pages/Chrome")
+    parser.add_argument("--wait-timeout-seconds", type=int, default=1020)
     args = parser.parse_args()
+    if args.wait and not args.push:
+        parser.error("--wait is only valid with --push; use the separate read-only watch script to resume")
     try:
         report = deliver(args.repo_root, args.source_sha, args.slug,
                          args.owner_request, owner_confirmed=args.owner_confirmed,
@@ -158,7 +163,20 @@ def main():
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(2, "PREPARE_APPROVED_SPRITE_RELEASE_FAIL: "
                     + str(exc) + "\nDo not retry a possibly accepted git push; inspect origin/main and GitHub Actions.\n")
-    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    # Print the immutable PUBLIC commit FIRST: a dropped network connection
+    # during watch can be safely resumed without issuing another git push.
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+    if args.wait:
+        from watch_approved_sprite_release import watch_release
+        try:
+            proof = watch_release(
+                report["public_commit"], args.source_sha,
+                token=os.environ.get("GH_TOKEN") or os.environ.get("BEAST_ARENA_READ_TOKEN", ""),
+                timeout_seconds=args.wait_timeout_seconds)
+        except (ValueError, RuntimeError, TimeoutError, TypeError, KeyError) as exc:
+            parser.exit(2, "APPROVED_SPRITE_RELEASE_WATCH_FAIL_AFTER_PUSH: " + str(exc)
+                        + "\nAlready pushed: use ci/watch_approved_sprite_release.py with the printed commit SHA. NEVER auto-push again.\n")
+        print(json.dumps(proof, ensure_ascii=False, sort_keys=True), flush=True)
 
 
 if __name__ == "__main__":
