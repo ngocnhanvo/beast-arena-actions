@@ -105,6 +105,62 @@ class PreparedReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already has a release"):
             self.deliver(write=True, owner_confirmed=True)
 
+    def _setup_test_remote(self):
+        """Self-contained local test: cannot contact real GitHub."""
+        remote = Path(self.temp.name) / "remote.git"
+        command(self.root, "init", "-q")
+        command(self.root, "checkout", "-qb", "main")
+        command(self.root, "config", "user.name", "Release Test")
+        command(self.root, "config", "user.email", "release@example.invalid")
+        (self.root / "README.md").write_text("unchanged")
+        command(self.root, "add", ".")
+        command(self.root, "commit", "-qm", "initial")
+        subprocess.run(["git", "init", "--bare", "-q", str(remote)],
+                       check=True, capture_output=True)
+        command(self.root, "remote", "add", "origin", str(remote))
+        command(self.root, "push", "-u", "origin", "main")
+        return remote
+
+    def test_write_then_push_exact_prepared_request(self):
+        self._setup_test_remote()
+        prepared = self.deliver(write=True, owner_confirmed=True)
+        self.assertEqual(prepared["status"], "PREPARED_NOT_DEPLOYED")
+        self.assertEqual(command(self.root, "status", "--porcelain"),
+                         "?? " + prepared["path"])
+        calls = []
+        result = self.deliver(
+            push=True, owner_confirmed=True, private_token="fake",
+            verify_private=lambda sha, token: calls.append((sha, token)))
+        self.assertEqual(result["status"], "PUSHED_PENDING_GITHUB_ACTIONS")
+        self.assertEqual(calls, [(NEW, "fake")])
+        self.assertEqual(command(self.root, "diff-tree", "--no-commit-id",
+                         "--name-status", "-r", "HEAD"),
+                         "A\t" + prepared["path"])
+        self.assertEqual(command(self.root, "rev-parse", "HEAD"),
+                         command(self.root, "rev-parse", "refs/remotes/origin/main"))
+        self.assertEqual(command(self.root, "status", "--porcelain"), "")
+
+    def test_modified_prepared_request_fails_closed(self):
+        self._setup_test_remote()
+        prepared = self.deliver(write=True, owner_confirmed=True)
+        file = self.root / prepared["path"]
+        file.write_text(file.read_text().replace("approved", "unapproved"))
+        with self.assertRaisesRegex(ValueError, "differs from exact"):
+            self.deliver(push=True, owner_confirmed=True, private_token="fake",
+                         verify_private=lambda *_: self.fail("should not query Private"))
+        self.assertNotEqual(command(self.root, "status", "--porcelain"), "")
+        self.assertEqual(command(self.root, "log", "-1", "--format=%s"), "initial")
+
+    def test_prepared_with_unrelated_dirty_path_is_blocked(self):
+        self._setup_test_remote()
+        prepared = self.deliver(write=True, owner_confirmed=True)
+        (self.root / "UNRELATED").write_text("unrelated agent working")
+        with self.assertRaisesRegex(ValueError, "clean except"):
+            self.deliver(push=True, owner_confirmed=True, private_token="fake",
+                         verify_private=lambda *_: self.fail("should not query Private"))
+        self.assertTrue((self.root / prepared["path"]).exists())
+        self.assertEqual(command(self.root, "log", "-1", "--format=%s"), "initial")
+
     def test_unsynced_remote_is_fail_closed(self):
         remote = Path(self.temp.name) / "remote.git"
         command(self.root, "init", "-q")
