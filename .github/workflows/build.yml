@@ -95,6 +95,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0 # inspect immutable approval commits; no PRIVATE art in this git history
           path: pipeline
       # Public push releases the exact pinned approved sprite, regardless of
       # later PRIVATE docs-only checkpoints. Hourly/manual full QA uses main.
@@ -104,10 +105,13 @@ jobs:
         env:
           SPRITE_RELEASE: ${{ inputs.sprite_release }}
           REQUESTED_SHA: ${{ inputs.private_source_sha }}
+          BEAST_ARENA_READ_TOKEN: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            REF="$(tr -d '[:space:]' < pipeline/ci/sprite-release-source.sha)"
+            # Never roll back a newer approved source when CI tools change.
+            # Read the most recently ADDED one-file approval commit.
+            REF="$(python3 pipeline/ci/latest_approved_source.py --repo-root pipeline --verify-private-main)"
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]; then
             REF="$REQUESTED_SHA"
           else

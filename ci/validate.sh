@@ -8,6 +8,7 @@ bash -n ci/validate.sh ci/setup_godot.sh ci/install_templates.sh
 python3 -m unittest discover -s ci -p 'test_version_web_export.py' -v
 python3 -m unittest discover -s ci -p 'test_approved_sprite_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_release_request_gate.py' -v
+python3 -m unittest discover -s ci -p 'test_latest_approved_source.py' -v
 python3 -m unittest discover -s ci -p 'test_dispatch_approved_sprite.py' -v
 # Guard the approved sprite release contract against regression.
 python3 - <<'PY'
@@ -18,7 +19,7 @@ assert re.fullmatch(r"[0-9a-f]{40}", pin), "invalid pinned sprite SHA"
 required = [
     'sprite_release:', 'private_source_sha:', 'deploy_pages:',
     'id: source-ref', 'ref: ${{ steps.source-ref.outputs.ref }}',
-    'REF="$(tr -d', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
+    'pipeline/ci/latest_approved_source.py --repo-root pipeline --verify-private-main', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
     'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]',
 ]
 for term in required:
@@ -50,7 +51,7 @@ for term in required:
 print("GODOT_WEB_ONLY_CACHE_FALLBACK_CONTRACT_PASS")
 PY
 # Fail fast on Playwright syntax errors before costly private Godot import.
-python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py
+python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py ci/latest_approved_source.py
 if grep -R -nE '(ghp_|github_pat_|ghs_)[A-Za-z0-9_]{20,}' ci .github docs README.md; then
   echo "::error::Possible hardcoded GitHub credential."
   exit 1
