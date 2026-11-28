@@ -1,3 +1,5 @@
+**2026-11-29 sprite fastlane benchmark:** cold 119s (#46170940787), warm 106s (#46171158251) vs baseline 135s: **21.48% faster warm**, NOT 50% target (<=67.5s). All native, Pages and exact canonical G four-drawn-frame Chromium PASS. See `docs/checkpoints/2026-11-29-00000002-sprite-fastlane-50pct.md`. **Trạng thái: PARTIAL — chưa hoàn tất mục tiêu 50%.**
+
 **2026-11-29 Sprite fastlane v2:** prior sequential 91s build+Pages +44s browser =135s. New public cached SDK + parallel preflight + inline Pages no-query browser proof. Target <=67s warm-cache; workflow run pending. See docs/checkpoints/2026-11-29-00000002-sprite-fastlane-50pct.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
 
 
