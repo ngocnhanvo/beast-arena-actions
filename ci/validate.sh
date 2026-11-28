@@ -21,6 +21,9 @@ required = [
     'id: source-ref', 'ref: ${{ steps.source-ref.outputs.ref }}',
     'pipeline/ci/latest_approved_source.py --repo-root pipeline --verify-private-main', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
     'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]',
+    'group: beast-arena-public-ci',
+    'cancel-in-progress: false',
+    'timeout-minutes: 35',
 ]
 for term in required:
     assert term in workflow, "sprite release contract lost: " + term

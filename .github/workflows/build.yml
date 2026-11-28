@@ -33,11 +33,15 @@ on:
 permissions:
   contents: read
 
-# A hung native test must not pin the only standard runner for hours.
-# New source head supersedes a previous build of an older private SHA.
+# Never cancel a running owner-approved release due to concurrent
+# CI tooling pushes or hourly checks. A cancelled live release leaves a
+# stale owner tab and can waste the entire art-to-game turnaround.
+# Job timeout-minutes and fail-closed export/browser gates remain mandatory.
+# GitHub may coalesce/reorder pending runs; ONLY the running release is
+# protected here, not every queued CI update.
 concurrency:
   group: beast-arena-public-ci
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   preflight:
