@@ -37,7 +37,7 @@ required = [
     "steps.web-template-cache.outputs.cache-hit != 'true'",
     "steps.templates-cache.outputs.cache-hit != 'true'",
     "bash pipeline/ci/install_templates.sh",
-    "test -s \"$HOME/.local/share/godot/export_templates/4.7.2.stable/web_release.zip\"",
+    "test -s \"$HOME/.local/share/godot/export_templates/4.7.2.stable/$template\"",
     "beast-arena-public-godot-export-templates-4.7.2-linux-v1",
     "web_nothreads_release.zip",
     "web_nothreads_debug.zip",
