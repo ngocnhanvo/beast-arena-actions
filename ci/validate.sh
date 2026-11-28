@@ -6,6 +6,22 @@ test -f ci/install_templates.sh
 test -f docs/SETUP.md
 bash -n ci/validate.sh ci/setup_godot.sh ci/install_templates.sh
 python3 -m unittest discover -s ci -p 'test_version_web_export.py' -v
+# Guard the approved sprite release contract against regression.
+python3 - <<'PY'
+import pathlib, re
+workflow = pathlib.Path(".github/workflows/build.yml").read_text()
+pin = pathlib.Path("ci/sprite-release-source.sha").read_text().strip()
+assert re.fullmatch(r"[0-9a-f]{40}", pin), "invalid pinned sprite SHA"
+required = [
+    'sprite_release:', 'private_source_sha:', 'deploy_pages:',
+    'id: source-ref', 'ref: ${{ steps.source-ref.outputs.ref }}',
+    'REF="$(tr -d', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
+    'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]',
+]
+for term in required:
+    assert term in workflow, "sprite release contract lost: " + term
+print("SPRITE_RELEASE_SOURCE_PIN_CONTRACT_PASS")
+PY
 # Fail fast on Playwright syntax errors before costly private Godot import.
 python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py
 if grep -R -nE '(ghp_|github_pat_|ghs_)[A-Za-z0-9_]{20,}' ci .github docs README.md; then
