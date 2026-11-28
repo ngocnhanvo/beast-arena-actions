@@ -1,0 +1,7 @@
+# 2026-11-29 — One-time manual dispatch and preopened-tab canary
+Owner requests full completion after multi-stage sprite pipeline improvements. Existing final Public #46173269926 PASS 102s, but manual workflow_dispatch and same-tab auto refresh untested. No new art or combat source changes authorized.
+- New Public one-shot workflow `.github/workflows/sprite-live-tab-canary.yml` only activates on successful trusted MAIN push whose display_title contains `[sprite-live-canary]`. A manual dispatch never retriggers it; one-shot canary is not a recurrence.
+- Script `ci/playwright_live_tab_canary.py`: open exact canonical owner URL with Chrome, capture current revision, keep SAME tab, invoke GitHub REST workflow_dispatch using short-lived github.token with actions:write and the approved immutable Private SHA from existing pin. Await manual run conclusion, same-tab auto-refresh on manifest revision change, real hashed PCK network request, source SHA, canonical URL and G Kick4 four real drawn phases. Record dispatch-to-visible seconds and proof artifact.
+- Security: only trusted successful main push can invoke privileged follow-up; no Private source in Public; no PAT recorded. No art, runtime combat, damage, hitboxes, or animation edits. Allow 540s deadline, 450s target for release trigger-to-visible (not yet full initial-art integration).
+- At commit time workflow validation and actual terminal GitHub run evidence pending.
+**Trạng thái: PARTIAL — chưa hoàn tất kiểm chứng dispatch/tab/owner.**

@@ -1,3 +1,5 @@
+**2026-11-29 live-tab manual release canary:** trusted one-shot `[sprite-live-canary]` invokes real workflow_dispatch and measures SAME Chrome tab auto-update to a new versioned PCK, real G and 4 drawn cels; result pending. See `docs/checkpoints/2026-11-29-00000004-manual-live-tab-canary.md`. **Trạng thái: PARTIAL — chưa hoàn tất.**
+
 **2026-11-29 owner-visible sprite pipeline technical PASS:** Public b17f974; final Godot+Pages+real canonical Chrome #46173269926 SUCCESS 102s, pin Private sprite SHA 51caca5 despite docs-only HEAD 5064262. New versioned PCK and focus/visibility freshness logic active; manual workflow_dispatch invocation/owner observed wait NOT VERIFIED. Read docs/checkpoints/2026-11-29-00000003-owner-visible-sprite-release.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
 
 **2026-11-29 owner-visible sprite release:** one-trigger exact Private SHA, versioned PCK + cache freshness guard, canonical real G browser gate. User-reported >15m is wider than CI timing. New pipeline pending terminal verification. See docs/checkpoints/2026-11-29-00000003-owner-visible-sprite-release.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
