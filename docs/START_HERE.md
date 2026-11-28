@@ -1,3 +1,5 @@
+**2026-11-29 owner-visible sprite pipeline technical PASS:** Public b17f974; final Godot+Pages+real canonical Chrome #46173269926 SUCCESS 102s, pin Private sprite SHA 51caca5 despite docs-only HEAD 5064262. New versioned PCK and focus/visibility freshness logic active; manual workflow_dispatch invocation/owner observed wait NOT VERIFIED. Read docs/checkpoints/2026-11-29-00000003-owner-visible-sprite-release.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
+
 **2026-11-29 owner-visible sprite release:** one-trigger exact Private SHA, versioned PCK + cache freshness guard, canonical real G browser gate. User-reported >15m is wider than CI timing. New pipeline pending terminal verification. See docs/checkpoints/2026-11-29-00000003-owner-visible-sprite-release.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
 
 **2026-11-29 sprite fastlane benchmark:** cold 119s (#46170940787), warm 106s (#46171158251) vs baseline 135s: **21.48% faster warm**, NOT 50% target (<=67.5s). All native, Pages and exact canonical G four-drawn-frame Chromium PASS. See `docs/checkpoints/2026-11-29-00000002-sprite-fastlane-50pct.md`. **Trạng thái: PARTIAL — chưa hoàn tất mục tiêu 50%.**
