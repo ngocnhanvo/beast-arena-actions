@@ -176,6 +176,39 @@ def main():
                 report["steps"].append("punch4_real_right_and_left_F_drawn")
                 report["multi_clip_status"] = "PASS_ALL_BASE_CLIPS_DRAWN"
                 page.screenshot(path=str(OUT / "after-all-base-clips.png"), full_page=True)
+            # Real key gesture on the SAME no-query playable game checks the
+            # private-free owner-device acknowledgement. Browser evidence is
+            # not falsely attributed to the owner's actual machine.
+            page.keyboard.press("Shift+F8")
+            pane = page.locator("#__beast_owner_receipt")
+            pane.wait_for(state="visible", timeout=10000)
+            receipt_text = pane.locator("textarea").input_value()
+            receipt = json.loads(receipt_text)
+            if receipt.get("evidence_type") != "OWNER_DEVICE_KEY_ACKNOWLEDGEMENT":
+                raise AssertionError("Owner acknowledgement not captured")
+            if receipt.get("timestamp_origin") != "device_clock_not_server_verified":
+                raise AssertionError("Device timestamp origin must be explicit")
+            if (receipt.get("source_sha") != start["source_sha"]
+                    or receipt.get("game_ready") is not True
+                    or receipt.get("loaded_source_matches_manifest") is not True):
+                raise AssertionError("Owner receipt not tied to ready game source")
+            if receipt.get("immutable_pack") != report.get("release_guard", {}).get("pack"):
+                raise AssertionError("Owner receipt pack differs from manifest")
+            if not receipt.get("manifest_last_verified_at_device_utc"):
+                raise AssertionError("Owner receipt has no manifest verification time")
+            report["owner_device_receipt_test"] = {
+                "status": "PASS_BROWSER_SIMULATION_NOT_OWNER_DEVICE",
+                "source_sha": receipt["source_sha"],
+                "build_run_id": receipt["build_run_id"],
+                "pack": receipt["immutable_pack"],
+                "timestamp_origin": receipt["timestamp_origin"],
+            }
+            report["steps"].append("shift_f8_owner_receipt_matches_real_loaded_game")
+            page.screenshot(path=str(OUT / "owner-receipt.png"), full_page=True)
+            pane.get_by_role("button", name="Đóng").click()
+            if pane.count() != 0:
+                raise AssertionError("Owner receipt dialog did not close")
+            report["steps"].append("owner_receipt_close_works")
             page.screenshot(path=str(OUT / "after-g.png"), full_page=True)
             if errors:
                 raise AssertionError("Browser errors: " + repr(errors))
