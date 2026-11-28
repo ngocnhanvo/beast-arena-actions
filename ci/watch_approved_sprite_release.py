@@ -23,6 +23,13 @@ REQUIRED_JOBS = (
     "Import, test, export game source",
     "Publish Web game to GitHub Pages (PUBLIC)",
 )
+PARENT_JOB = "release-and-watch-existing-tab"
+PARENT_BROWSER_STEP = "Watch PRE-deploy Chrome tab and verify exact already-triggered release"
+PAGES_JOB = "Publish Web game to GitHub Pages (PUBLIC)"
+PAGES_REQUIRED_STEPS = (
+    "Confirm Pages deployment completed",
+    "Verify real canonical G and ALL 4 rendered frames",
+)
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
@@ -59,6 +66,41 @@ def utc_stamp(value):
     if result.tzinfo is None:
         raise ValueError("GitHub run timestamp lacks UTC offset")
     return result.astimezone(timezone.utc)
+
+
+
+def required_job(jobs, name, where):
+    matches = [j for j in jobs if j.get("name") == name]
+    if len(matches) != 1 or matches[0].get("status") != "completed" or (
+            matches[0].get("conclusion") != "success"):
+        raise RuntimeError("Completed " + where + " missing required job PASS: " + name)
+    return matches[0]
+
+
+def required_step(job, name, where):
+    matches = [s for s in job.get("steps", []) if s.get("name") == name]
+    if len(matches) != 1 or matches[0].get("status") != "completed" or (
+            matches[0].get("conclusion") != "success"):
+        raise RuntimeError(where + " missing required step PASS (not skipped): " + name)
+    return matches[0]
+
+
+def confirm_real_browser_and_deploy(parent_jobs, child_jobs):
+    """Job-level success alone is NOT proof a conditional browser step ran."""
+    preopened = required_job(parent_jobs, PARENT_JOB, "owner-approved parent")
+    required_step(preopened, PARENT_BROWSER_STEP, "owner-approved parent browser")
+    for name in REQUIRED_JOBS:
+        required_job(child_jobs, name, "Godot/Pages child")
+    pages = required_job(child_jobs, PAGES_JOB, "Godot/Pages child")
+    for name in PAGES_REQUIRED_STEPS:
+        required_step(pages, name, "canonical Pages browser")
+    attempts = [step for step in pages.get("steps", [])
+                if step.get("name", "").startswith("Deploy Pages (attempt ")
+                and step.get("status") == "completed"
+                and step.get("conclusion") == "success"]
+    if not attempts:
+        raise RuntimeError("canonical Pages deployment missing a successful deploy attempt")
+    return [PARENT_BROWSER_STEP, *PAGES_REQUIRED_STEPS, attempts[0]["name"]]
 
 
 def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
@@ -135,30 +177,28 @@ def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
                     and parent.get("conclusion") == "success" and child
                     and child.get("status") == "completed"
                     and child.get("conclusion") == "success"):
-                jobs = api("/actions/runs/" + str(child_id) + "/jobs?per_page=100", token)
-                outcomes = {}
-                for job in jobs.get("jobs", []):
-                    name = job.get("name")
-                    if name in REQUIRED_JOBS:
-                        if name in outcomes:
-                            raise ValueError("Duplicate required job " + name)
-                        outcomes[name] = job.get("conclusion")
-                if all(outcomes.get(name) == "success" for name in REQUIRED_JOBS):
-                    return {
-                        "status": "CI_PAGES_CANONICAL_CHROMIUM_PASS_OWNER_PC_NOT_VERIFIED",
-                        "public_release_commit": public_sha,
-                        "private_source_sha": private_sha,
-                        "parent_run_id": parent_id,
-                        "child_run_id": child_id,
-                        "parent_url": "https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/" + str(parent_id),
-                        "child_url": "https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/" + str(child_id),
-                        "parent_created_at": parent["created_at"],
-                        "child_created_at": child["created_at"],
-                        "required_jobs": list(REQUIRED_JOBS),
-                        "polls": polls,
-                    }
-                raise RuntimeError("Completed child missing required job PASS: "
-                                   + json.dumps(outcomes, sort_keys=True))
+                # A green Pages *job* can contain SKIPPED browser/deploy steps.
+                # Require actual terminal SUCCESS of the real browser and the
+                # Pages deployment steps from BOTH linked workflows.
+                parent_jobs = api("/actions/runs/" + str(parent_id)
+                                  + "/jobs?per_page=100", token).get("jobs", [])
+                child_jobs = api("/actions/runs/" + str(child_id)
+                                 + "/jobs?per_page=100", token).get("jobs", [])
+                steps = confirm_real_browser_and_deploy(parent_jobs, child_jobs)
+                return {
+                    "status": "CI_PAGES_CANONICAL_CHROMIUM_PASS_OWNER_PC_NOT_VERIFIED",
+                    "public_release_commit": public_sha,
+                    "private_source_sha": private_sha,
+                    "parent_run_id": parent_id,
+                    "child_run_id": child_id,
+                    "parent_url": "https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/" + str(parent_id),
+                    "child_url": "https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/" + str(child_id),
+                    "parent_created_at": parent["created_at"],
+                    "child_created_at": child["created_at"],
+                    "required_jobs": list(REQUIRED_JOBS),
+                    "verified_steps": steps,
+                    "polls": polls,
+                }
         remaining = deadline - now()
         if remaining <= 0:
             raise TimeoutError("Timed out; parent=%s child=%s. "

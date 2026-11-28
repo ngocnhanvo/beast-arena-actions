@@ -65,11 +65,32 @@ class FakeGitHub:
                 result.update(status="completed", conclusion="failure"
                               if self.fail == "child" else "success")
             return result
+        if path == "/actions/runs/" + str(self.parent["id"]) + "/jobs?per_page=100":
+            step_conclusion = "skipped" if self.fail == "parent_browser_skip" else "success"
+            return {"jobs": [{
+                "name": watch.PARENT_JOB, "status": "completed", "conclusion": "success",
+                "steps": [{
+                    "name": watch.PARENT_BROWSER_STEP, "status": "completed",
+                    "conclusion": step_conclusion
+                }]
+            }]}
         if path == "/actions/runs/" + str(self.child["id"]) + "/jobs?per_page=100":
             names = list(watch.REQUIRED_JOBS)
             if self.fail == "job":
                 names.pop()
-            return {"jobs": [{"name": n, "conclusion": "success"} for n in names]}
+            jobs = [{"name": n, "status": "completed", "conclusion": "success"}
+                    for n in names]
+            for job in jobs:
+                if job["name"] == watch.PAGES_JOB:
+                    job["steps"] = [
+                        {"name": "Deploy Pages (attempt 1)", "status": "completed",
+                         "conclusion": "skipped" if self.fail == "deploy_skip" else "success"},
+                        {"name": watch.PAGES_REQUIRED_STEPS[0], "status": "completed",
+                         "conclusion": "skipped" if self.fail == "pages_confirm_skip" else "success"},
+                        {"name": watch.PAGES_REQUIRED_STEPS[1], "status": "completed",
+                         "conclusion": "skipped" if self.fail == "browser_skip" else "success"},
+                    ]
+            return {"jobs": jobs}
         raise AssertionError("Unexpected GitHub read API: " + path)
 
 
@@ -88,6 +109,9 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(result["parent_run_id"], 46181143002)
         self.assertEqual(result["child_run_id"], 46181161231)
         self.assertEqual(len(result["required_jobs"]), 3)
+        self.assertEqual(len(result["verified_steps"]), 4)
+        self.assertIn(watch.PARENT_BROWSER_STEP, result["verified_steps"])
+        self.assertIn(watch.PAGES_REQUIRED_STEPS[1], result["verified_steps"])
         self.assertTrue(all(p.startswith("/actions/") for p, _ in f.requests))
         self.assertTrue(all(t == "safe-test" for _, t in f.requests))
 
@@ -108,6 +132,15 @@ class WatchTests(unittest.TestCase):
         f.fail = "job"
         with self.assertRaisesRegex(RuntimeError, "missing required job"):
             self.check(f)
+
+    def test_green_jobs_with_skipped_browser_or_deploy_must_fail(self):
+        for reason in ("parent_browser_skip", "browser_skip",
+                       "pages_confirm_skip", "deploy_skip"):
+            with self.subTest(reason=reason):
+                f = FakeGitHub()
+                f.fail = reason
+                with self.assertRaisesRegex(RuntimeError, "step PASS|successful deploy attempt"):
+                    self.check(f)
 
     def test_ambiguous_parent_is_rejected(self):
         f = FakeGitHub()
