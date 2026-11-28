@@ -13,7 +13,7 @@ URL = "https://ngocnhanvo.github.io/beast-arena-actions/physics-v2/"
 API = "https://api.github.com/repos/ngocnhanvo/beast-arena-actions"
 OUT = Path("playwright-report/live-tab-canary")
 OUT.mkdir(parents=True, exist_ok=True)
-PIN = Path("ci/sprite-release-source.sha").read_text().strip()
+PIN = os.environ.get("BEAST_REQUEST_SOURCE_SHA") or Path("ci/sprite-release-source.sha").read_text().strip()
 assert re.fullmatch("[a-f0-9]{40}", PIN)
 TOKEN = os.environ["GH_TOKEN"]
 
@@ -69,7 +69,10 @@ def main():
                 "window.__beastCanonicalInputProof?.ready===true", timeout=120000)
             old = state(page)
             assert old["url"] == URL
-            assert old["guard"]["release"]["source_sha"] == PIN
+            # A new approved sprite can replace a different deployed source.
+            # Only the legacy pinned-source canary requires the old version to match.
+            if not os.environ.get("BEAST_REQUEST_SOURCE_SHA"):
+                assert old["guard"]["release"]["source_sha"] == PIN
             old_rev = old["guard"]["release"]["revision"]
             report["old_revision"] = old_rev
             report["steps"].append("old_game_loaded_in_open_browser_tab")
@@ -92,7 +95,8 @@ def main():
                     last_get = now
                     if run_id is None:
                         for r in manual_runs():
-                            if int(r["id"]) not in seen and r["event"] == "workflow_dispatch":
+                            if (int(r["id"]) not in seen and r["event"] == "workflow_dispatch"
+                                    and r.get("display_title") == "Sprite release " + PIN):
                                 run_id = int(r["id"])
                                 report["manual_run_id"] = run_id
                                 print("SPRITE_CANARY_MANUAL_RUN="+str(run_id), flush=True)

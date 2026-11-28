@@ -1,0 +1,67 @@
+name: Beast Arena - One-file Approved Sprite Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "release_requests/*.json"
+
+permissions:
+  contents: read
+  actions: write
+
+# Never cancel an approved request because a newer approved request arrived.
+# build.yml still runs its own complete native -> Pages -> Chromium gates.
+concurrency:
+  group: beast-sprite-approved-release-requests
+  cancel-in-progress: false
+
+jobs:
+  release-and-watch-existing-tab:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - name: Checkout trusted Public main request commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Validate exactly one new approved request in this commit
+        id: request
+        shell: bash
+        env:
+          BEAST_ARENA_READ_TOKEN: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA" | wc -w)" -eq 2
+          mapfile -t changed < <(git diff-tree --no-commit-id --name-status -r "$GITHUB_SHA")
+          if [[ "${#changed[@]}" -ne 1 || "${changed[0]}" != $'A\t'release_requests/* ]]; then
+            echo "::error::Commit must ADD exactly one approved release request, without other changes"
+            exit 1
+          fi
+          REQUEST="${changed[0]#*$'\t'}"
+          python3 ci/release_request_gate.py --request "$REQUEST" --repo-root . \
+            --verify-private-main --github-output "$GITHUB_OUTPUT"
+      - name: Python environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser harness (no private files exported)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check "playwright==1.56.0"
+          google-chrome --version
+      - name: Watch PRE-opened canonical browser tab, then trigger release once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEAST_REQUEST_SOURCE_SHA: ${{ steps.request.outputs.sha }}
+        run: python3 ci/playwright_live_tab_canary.py
+      - name: Preserve browser proof, timing and failure diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-sprite-request-live-tab-proof
+          path: playwright-report/live-tab-canary/
+          if-no-files-found: warn
+          retention-days: 14
