@@ -1,3 +1,5 @@
+**2026-11-29 faster visible-tab freshness verified:** Public 68e7ce6; real one-file #46179084314 auto-dispatched #46179095862, both TERMINAL SUCCESS; live preopened Chrome ~74s request-to-new PCK vs ~97s previous vs ~125s original. Pages-to-live tab ~1.74s; real G four Kick4 frames PASS. Full new-sprite chat assignment-to-user personal tab still UNMEASURED. See docs/checkpoints/2026-11-29-00000008-visible-tab-fast-poll.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
+
 **2026-11-29 visible-tab fast polling trial:** switch injected web freshness guard 30s to visible 5s initial (10min), 15s sustained; hidden tab idle; no overlap. Public native/Pages/live-Chrome pending. See checkpoint 00000008. **Trạng thái: PARTIAL — chưa hoàn tất.**
 
 **2026-11-29 early-dispatch parallel Chrome verified:** Public 5edeccb; A/B one-file #46177966660 auto-dispatched #46177984780, both SUCCESS. Same Kick4 live Chrome file-to-visible ~97s vs 125s (22.6% faster), dispatch-to-visible 85.35s, PCK/Pages/G4 PASS. User NEW-sprite task-to-personal-browser 50% not measured. See checkpoint 00000007. **Trạng thái: PARTIAL — chưa hoàn tất.**
