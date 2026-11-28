@@ -326,13 +326,13 @@ jobs:
       # Sprite-only Web exports require only the PUBLIC web_release.zip template.
       # Keep the existing full template cache for Windows/full builds and for
       # first-run fallback; never cache PRIVATE source or exported game assets.
-      - name: Restore small Web-only Godot export template (sprite fastlane)
+      - name: Restore Web-family Godot export templates (sprite fastlane)
         id: web-template-cache
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane == 'true'
         uses: actions/cache/restore@v4
         with:
-          path: ~/.local/share/godot/export_templates/4.7.2.stable/web_release.zip
-          key: beast-arena-public-godot-web-release-4.7.2-linux-v1
+          path: ~/.local/share/godot/export_templates/4.7.2.stable/web*.zip
+          key: beast-arena-public-godot-web-family-4.7.2-linux-v2
       - name: Restore cached full Godot 4.7.2 export templates (fallback or full lane)
         id: templates-cache
         if: steps.change-gate.outputs.skip_build != 'true' && (steps.lane.outputs.fastlane != 'true' || steps.web-template-cache.outputs.cache-hit != 'true')
@@ -344,15 +344,19 @@ jobs:
         if: steps.change-gate.outputs.skip_build != 'true' && steps.templates-cache.outputs.cache-hit != 'true' && steps.web-template-cache.outputs.cache-hit != 'true'
         shell: bash
         run: bash pipeline/ci/install_templates.sh
-      - name: Save small Web-only template for the NEXT sprite fastlane
+      - name: Save Web-family templates for the NEXT sprite fastlane
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane == 'true' && steps.web-template-cache.outputs.cache-hit != 'true' && success()
         uses: actions/cache/save@v4
         with:
-          path: ~/.local/share/godot/export_templates/4.7.2.stable/web_release.zip
-          key: beast-arena-public-godot-web-release-4.7.2-linux-v1
+          path: ~/.local/share/godot/export_templates/4.7.2.stable/web*.zip
+          key: beast-arena-public-godot-web-family-4.7.2-linux-v2
       - name: Validate cached/fresh export templates
         if: steps.change-gate.outputs.skip_build != 'true'
-        run: test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/web_release.zip"
+        run: |
+          set -euo pipefail
+          for template in web_release.zip web_debug.zip web_nothreads_release.zip web_nothreads_debug.zip; do
+            test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/$template"
+          done
       - name: Export Web and Windows
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
         shell: bash
