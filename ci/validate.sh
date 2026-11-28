@@ -42,6 +42,8 @@ required = [
     "web_nothreads_release.zip",
     "web_nothreads_debug.zip",
     "web*.zip",
+    "steps.lane.outputs.fastlane != 'true' || steps.web-template-cache.outputs.cache-hit != 'true'",
+    "Export Web and Windows",
 ]
 for term in required:
     assert term in w, "Godot template cache contract lost: " + term
