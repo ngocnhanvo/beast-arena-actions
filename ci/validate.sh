@@ -33,12 +33,15 @@ w = Path(".github/workflows/build.yml").read_text()
 required = [
     "id: web-template-cache",
     "steps.lane.outputs.fastlane == 'true'",
-    "beast-arena-public-godot-web-release-4.7.2-linux-v1",
+    "beast-arena-public-godot-web-family-4.7.2-linux-v2",
     "steps.web-template-cache.outputs.cache-hit != 'true'",
     "steps.templates-cache.outputs.cache-hit != 'true'",
     "bash pipeline/ci/install_templates.sh",
     "test -s \"$HOME/.local/share/godot/export_templates/4.7.2.stable/web_release.zip\"",
     "beast-arena-public-godot-export-templates-4.7.2-linux-v1",
+    "web_nothreads_release.zip",
+    "web_nothreads_debug.zip",
+    "web*.zip",
 ]
 for term in required:
     assert term in w, "Godot template cache contract lost: " + term
