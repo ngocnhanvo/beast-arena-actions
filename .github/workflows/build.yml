@@ -323,18 +323,33 @@ jobs:
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
         run: godot --headless --path game/experiments/physics_v2 --script res://tests/obstacle_collision_smoke.gd
 
-      # Cache only PUBLIC, pinned Godot template binaries, not private source/assets.
-      - name: Restore cached Godot 4.7.2 export templates
+      # Sprite-only Web exports require only the PUBLIC web_release.zip template.
+      # Keep the existing full template cache for Windows/full builds and for
+      # first-run fallback; never cache PRIVATE source or exported game assets.
+      - name: Restore small Web-only Godot export template (sprite fastlane)
+        id: web-template-cache
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable/web_release.zip
+          key: beast-arena-public-godot-web-release-4.7.2-linux-v1
+      - name: Restore cached full Godot 4.7.2 export templates (fallback or full lane)
         id: templates-cache
-        if: steps.change-gate.outputs.skip_build != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && (steps.lane.outputs.fastlane != 'true' || steps.web-template-cache.outputs.cache-hit != 'true')
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/4.7.2.stable
           key: beast-arena-public-godot-export-templates-4.7.2-linux-v1
-      - name: Install export templates only on cache miss
-        if: steps.change-gate.outputs.skip_build != 'true' && steps.templates-cache.outputs.cache-hit != 'true'
+      - name: Install export templates only on both cache misses
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.templates-cache.outputs.cache-hit != 'true' && steps.web-template-cache.outputs.cache-hit != 'true'
         shell: bash
         run: bash pipeline/ci/install_templates.sh
+      - name: Save small Web-only template for the NEXT sprite fastlane
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane == 'true' && steps.web-template-cache.outputs.cache-hit != 'true' && success()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable/web_release.zip
+          key: beast-arena-public-godot-web-release-4.7.2-linux-v1
       - name: Validate cached/fresh export templates
         if: steps.change-gate.outputs.skip_build != 'true'
         run: test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/web_release.zip"
