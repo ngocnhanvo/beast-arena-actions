@@ -25,6 +25,25 @@ for term in required:
     assert term in workflow, "sprite release contract lost: " + term
 print("SPRITE_RELEASE_SOURCE_PIN_CONTRACT_PASS")
 PY
+# Sprite-only Web template cache must never disable the full Windows build.
+# Both cache misses must retain installer fallback and strict artifact check.
+python3 - <<'PY'
+from pathlib import Path
+w = Path(".github/workflows/build.yml").read_text()
+required = [
+    "id: web-template-cache",
+    "steps.lane.outputs.fastlane == 'true'",
+    "beast-arena-public-godot-web-release-4.7.2-linux-v1",
+    "steps.web-template-cache.outputs.cache-hit != 'true'",
+    "steps.templates-cache.outputs.cache-hit != 'true'",
+    "bash pipeline/ci/install_templates.sh",
+    "test -s \"$HOME/.local/share/godot/export_templates/4.7.2.stable/web_release.zip\"",
+    "beast-arena-public-godot-export-templates-4.7.2-linux-v1",
+]
+for term in required:
+    assert term in w, "Godot template cache contract lost: " + term
+print("GODOT_WEB_ONLY_CACHE_FALLBACK_CONTRACT_PASS")
+PY
 # Fail fast on Playwright syntax errors before costly private Godot import.
 python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py
 if grep -R -nE '(ghp_|github_pat_|ghs_)[A-Za-z0-9_]{20,}' ci .github docs README.md; then
