@@ -24,7 +24,13 @@ def main():
         browser = pw.chromium.launch(**options)
         page = browser.new_page(viewport={"width": 1200, "height": 800})
         errors = []
+        pack_requests = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        # Assert the actual GODOT loader, not a separate test-only request,
+        # fetches the immutable versioned PCK during game initialization.
+        page.on("request", lambda request: (
+            pack_requests.append(request.url)
+            if ".pck" in request.url else None))
         try:
             root = page.request.get(ROOT, timeout=20000)
             if root.status != 200:
@@ -52,9 +58,15 @@ def main():
                     raise AssertionError("Versioned game SHA mismatch")
                 if not guard.get("pack", "").startswith("index."):
                     raise AssertionError("Immutable PCK missing")
-                pack_resp = page.request.get(OWNER + guard["pack"], timeout=20000)
-                if pack_resp.status != 200:
-                    raise AssertionError("Versioned PCK HTTP " + str(pack_resp.status))
+                # A HEAD/GET made by test code alone is insufficient: ensure
+                # the game loader itself requested this exact immutable asset.
+                expected_pack = OWNER + guard["pack"]
+                report["godot_pck_requests"] = pack_requests.copy()
+                if not any(url.split("?", 1)[0] == expected_pack for url in pack_requests):
+                    raise AssertionError("Godot did NOT download versioned PCK: " + repr(pack_requests))
+                expected_pipeline_sha = os.environ.get("BEAST_EXPECT_PIPELINE_SHA", "")
+                if expected_pipeline_sha and guard.get("pipeline_sha") != expected_pipeline_sha:
+                    raise AssertionError("Versioned Web release pipeline SHA mismatch")
             if page.url != OWNER:
                 raise AssertionError("Owner URL is not exact canonical URL")
             start = await_proof(page, "s.ready === true && s.controls_v2 === true", 120000)

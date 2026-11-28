@@ -547,6 +547,7 @@ jobs:
         if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
         env:
           BEAST_EXPECT_SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+          BEAST_EXPECT_PIPELINE_SHA: ${{ github.sha }}
           BEAST_REQUIRE_FRESH_RELEASE: "1"
         run: python ci/playwright_canonical_controls.py
       - name: Upload fastlane canonical browser report

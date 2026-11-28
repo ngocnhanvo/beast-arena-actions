@@ -14,3 +14,11 @@ GitHub Pages/client cached old HTML cannot execute the newly installed guard unt
 ## NEXT
 Run new CI to terminal and download/read exact evidence. If any format/runtime mismatch, fix without skipping assertions; update Private/Public checkpoint and engineering log. Owner aesthetic approval is separate.
 **Trạng thái: PARTIAL — chưa hoàn tất (GitHub CI and real browser verification pending).**
+
+### 2026-11-29 - first terminal end-to-end integration evidence
+- PUBLIC pipeline source `c2c2fed6ba7609488591b0e8616b4b84c6f6c942`, Game PRIVATE `51caca5f01da58f48434114596cc989f2c0c0ed0`.
+- [#46172727031](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46172727031) completed SUCCESS, created 2026-11-28 17:51:44Z, updated 17:53:20Z (96s). Preflight, native scene/Idle12/Walk4/Punch4/Kick4/combat, real Godot export postprocess, Pages and user canonical no-query Chromium G all PASS.
+- Export log: `BEAST_VERSIONED_PCK_PASS`, real source SHA 51caca5..., revision suffix run 46172727031, pack SHA256 c1b91b260bfed4414133e8518566f0ee78e65e1789b704661bec60d2405f6211. Pages log `Reported success!`; Chrome `CANONICAL_KICK4_REAL_INPUT_AND_DRAW_PASS`. Cache warm.
+- Stronger follow-up: assert **Godot browser network actually fetched** content-hashed PCK and manifest pipeline SHA, not merely HTTP200 when separately requesting pack. New run pending.
+- Caveat: single-trigger manual `workflow_dispatch` path has been added but GitHub connector cannot dispatch it directly, so only Public push fastlane is end-to-end tested at this point. User's actual browser cache behavior still not measured.
+**Trạng thái: PARTIAL — chưa hoàn tất.**
