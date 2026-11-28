@@ -43,6 +43,16 @@ jobs:
           REQUEST="${changed[0]#*$'\t'}"
           python3 ci/release_request_gate.py --request "$REQUEST" --repo-root . \
             --verify-private-main --github-output "$GITHUB_OUTPUT"
+      # Start native tests/export immediately, overlapping the Python setup
+      # and Chrome warm-up. The browser later proves it opened BEFORE deploy.
+      - name: Dispatch approved Private source immediately
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ci/dispatch_approved_sprite.py \
+            --source-sha "${{ steps.request.outputs.sha }}" \
+            --github-output "$GITHUB_OUTPUT"
       - name: Python environment
         uses: actions/setup-python@v5
         with:
@@ -52,10 +62,12 @@ jobs:
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check "playwright==1.56.0"
           google-chrome --version
-      - name: Watch PRE-opened canonical browser tab, then trigger release once
+      - name: Watch PRE-deploy Chrome tab and verify exact already-triggered release
         env:
           GH_TOKEN: ${{ github.token }}
           BEAST_REQUEST_SOURCE_SHA: ${{ steps.request.outputs.sha }}
+          BEAST_EARLY_DISPATCH_RUN_ID: ${{ steps.dispatch.outputs.run_id }}
+          BEAST_EARLY_DISPATCH_STARTED_UNIX: ${{ steps.dispatch.outputs.started_unix }}
         run: python3 ci/playwright_live_tab_canary.py
       - name: Preserve browser proof, timing and failure diagnosis
         if: always()

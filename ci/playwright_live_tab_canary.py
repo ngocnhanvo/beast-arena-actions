@@ -73,18 +73,49 @@ def main():
             # Only the legacy pinned-source canary requires the old version to match.
             if not os.environ.get("BEAST_REQUEST_SOURCE_SHA"):
                 assert old["guard"]["release"]["source_sha"] == PIN
+            early_id = os.environ.get("BEAST_EARLY_DISPATCH_RUN_ID", "")
+            early_started = os.environ.get("BEAST_EARLY_DISPATCH_STARTED_UNIX", "")
+            if bool(early_id) != bool(early_started):
+                raise AssertionError("Incomplete early-dispatch provenance")
+            if early_id:
+                if not re.fullmatch(r"[1-9][0-9]*", early_id):
+                    raise AssertionError("Early run ID must be positive integer")
+                try:
+                    early_epoch = float(early_started)
+                except ValueError as exc:
+                    raise AssertionError("Invalid early dispatch start") from exc
+                if not 0 < time.time() - early_epoch < 540:
+                    raise AssertionError("Early dispatch start is outside canary window")
+                verified_run = github("GET", "/actions/runs/" + early_id)
+                if (verified_run.get("event") != "workflow_dispatch"
+                        or verified_run.get("head_branch") != "main"
+                        or verified_run.get("display_title") != "Sprite release " + PIN):
+                    raise AssertionError("Early dispatch run provenance mismatch")
+                if str(old["guard"]["release"].get("build_run_id")) == early_id:
+                    raise AssertionError("Chrome tab opened after requested release already deployed")
+                report["steps"].append("chrome_opened_before_new_release_is_live")
             old_rev = old["guard"]["release"]["revision"]
             report["old_revision"] = old_rev
             report["steps"].append("old_game_loaded_in_open_browser_tab")
-            seen = {int(r["id"]) for r in manual_runs()}
-            start = time.monotonic()
-            github("POST", "/actions/workflows/build.yml/dispatches", {
-                "ref": "main", "inputs": {
-                    "sprite_release": "true", "private_source_sha": PIN,
-                    "deploy_pages": "true", "publish_public_artifacts": "false"}})
-            report["steps"].append("github_manual_workflow_dispatch_HTTP204")
-            print("SPRITE_CANARY_MANUAL_DISPATCH_SENT", flush=True)
-            run_id = None
+            if early_id:
+                # Dispatch started in parallel with Python/browser installation.
+                # No second POST! The actual run must predate tab observation.
+                run_id = int(early_id)
+                report["manual_run_id"] = run_id
+                report["steps"].append("early_dispatch_run_verified_no_duplicate_post")
+                elapsed = lambda: time.time() - early_epoch
+                print("SPRITE_CANARY_REUSED_EARLY_RUN=" + early_id, flush=True)
+            else:
+                seen = {int(r["id"]) for r in manual_runs()}
+                start = time.monotonic()
+                github("POST", "/actions/workflows/build.yml/dispatches", {
+                    "ref": "main", "inputs": {
+                        "sprite_release": "true", "private_source_sha": PIN,
+                        "deploy_pages": "true", "publish_public_artifacts": "false"}})
+                report["steps"].append("github_manual_workflow_dispatch_HTTP204")
+                print("SPRITE_CANARY_MANUAL_DISPATCH_SENT", flush=True)
+                run_id = None
+                elapsed = lambda: time.monotonic() - start
             run_success = False
             game_verified = False
             last_get = 0
@@ -122,7 +153,7 @@ def main():
                         and info.get("source_sha") == PIN and guard.get("status") == "current"
                         and snap["url"] == URL and real_pck
                         and proof.get("ready") is True and proof.get("source_sha") == PIN):
-                        report["dispatch_to_visible_seconds"] = round(time.monotonic()-start,2)
+                        report["dispatch_to_visible_seconds"] = round(elapsed(),2)
                         report["new_revision"] = info["revision"]
                         report["new_pack"] = info["pack"]
                         report["steps"].append("same_tab_auto_loaded_new_versioned_pck")
@@ -144,7 +175,7 @@ def main():
             assert report["dispatch_to_visible_seconds"] <= 450
             assert not report["errors"], repr(report["errors"])
             report["status"] = "PASS_REAL_MANUAL_DISPATCH_AND_SAME_TAB_REFRESH"
-            report["dispatch_to_completed_seconds"] = round(time.monotonic()-start,2)
+            report["dispatch_to_completed_seconds"] = round(elapsed(),2)
             page.screenshot(path=str(OUT/"after-update.png"), full_page=True)
             print("SPRITE_LIVE_TAB_CANARY_PASS run_id=%s visible_seconds=%s" % (
                 run_id, report["dispatch_to_visible_seconds"]), flush=True)

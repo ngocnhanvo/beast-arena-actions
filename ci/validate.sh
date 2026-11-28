@@ -8,6 +8,7 @@ bash -n ci/validate.sh ci/setup_godot.sh ci/install_templates.sh
 python3 -m unittest discover -s ci -p 'test_version_web_export.py' -v
 python3 -m unittest discover -s ci -p 'test_approved_sprite_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_release_request_gate.py' -v
+python3 -m unittest discover -s ci -p 'test_dispatch_approved_sprite.py' -v
 # Guard the approved sprite release contract against regression.
 python3 - <<'PY'
 import pathlib, re
@@ -25,7 +26,7 @@ for term in required:
 print("SPRITE_RELEASE_SOURCE_PIN_CONTRACT_PASS")
 PY
 # Fail fast on Playwright syntax errors before costly private Godot import.
-python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py
+python3 -m py_compile ci/playwright_smoke.py ci/playwright_base_only.py ci/playwright_canonical_controls.py ci/playwright_live_tab_canary.py ci/release_request_gate.py ci/dispatch_approved_sprite.py
 if grep -R -nE '(ghp_|github_pat_|ghs_)[A-Za-z0-9_]{20,}' ci .github docs README.md; then
   echo "::error::Possible hardcoded GitHub credential."
   exit 1

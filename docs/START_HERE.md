@@ -1,3 +1,5 @@
+2026-11-29 early dispatch: approved source validated then native run starts before Python/Chrome warmup; browser must prove it opened before the new release, no duplicate dispatch. Pending actual CI/Chrome. See checkpoint 2026-11-29-00000007-early-dispatch-parallel-browser.md. Trạng thái: PARTIAL — chưa hoàn tất.
+
 2026-11-29 single approved sprite request automation proven: Public #46176731255 auto-dispatched #46176786749; both SUCCESS. Existing Chrome tab loaded immutable PCK and real Kick4 G in 90.43s from dispatch; file creation-to-visible about 125s. See checkpoint 2026-11-29-00000006. Full new-art assignment-to-owner wait NOT MEASURED; Trạng thái: PARTIAL — chưa hoàn tất.
 
 **2026-11-29 one-file request automation:** new approved sprite SHA + single new Public release_requests/ JSON triggers actual release with browser-held-before-dispatch, exact PCK and Kick4 regression. Preflight tests and live workflow PENDING; see docs/checkpoints/2026-11-29-00000006-one-file-approved-sprite-release.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
