@@ -6,6 +6,7 @@ test -f ci/install_templates.sh
 test -f docs/SETUP.md
 bash -n ci/validate.sh ci/setup_godot.sh ci/install_templates.sh
 python3 -m unittest discover -s ci -p 'test_version_web_export.py' -v
+python3 -m unittest discover -s ci -p 'test_approved_sprite_gate.py' -v
 # Guard the approved sprite release contract against regression.
 python3 - <<'PY'
 import pathlib, re

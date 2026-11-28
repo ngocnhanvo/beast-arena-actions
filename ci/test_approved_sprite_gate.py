@@ -1,0 +1,101 @@
+"""The fast sprite gate rejects stale native tests and bad approved art pre-build."""
+import hashlib
+import importlib.util
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location(
+    "approved_sprite_gate", Path(__file__).parent / "approved_sprite_gate.py")
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+
+class ApprovedSpriteGateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.p = self.root / "experiments" / "physics_v2"
+        art = self.p / "art" / "base"
+        (self.p / "scripts").mkdir(parents=True)
+        (self.p / "tests").mkdir(parents=True)
+        art.mkdir(parents=True)
+        clips = {}
+        demo = []
+        character = []
+        native = []
+        for slot, (constant, ident) in gate.SLOTS.items():
+            clip = ident if slot in ("idle", "walk") else "base_%s_4_test" % slot
+            if slot in ("punch", "kick"):
+                character.append('const %s: StringName = &"%s"' % (ident, clip))
+                native.append('if actor.base_visual_contract_clip == &"%s":' % clip)
+            name = "base_%s_4_80.png" % slot
+            payload = self.png(320, 80)
+            (art / name).write_bytes(payload)
+            demo.append('const %s: Texture2D = preload("res://art/base/%s")'
+                        % (constant, name))
+            clips[clip] = {
+                "atlas": "res://art/base/" + name,
+                "grid": [4, 1], "cell_px": [80, 80],
+                "source_sha256": hashlib.sha256(payload).hexdigest(),
+                "foot_contact_px": [[40, 76]] * 4,
+                "foot_contact_kind": ["grounded"] * 4,
+            }
+        self.cfg = {
+            "schema_version": 1,
+            "runtime": {"auto_fit_to_silhouette": False,
+                        "auto_scale_by_pose_height": False},
+            "clips": clips
+        }
+        self.write("scripts/demo.gd", "\n".join(demo))
+        self.write("scripts/character.gd", "\n".join(character))
+        self.write("tests/character_visual_contract_smoke.gd", "\n".join(native))
+        self.save()
+
+    @staticmethod
+    def png(w, h):
+        # Structurally enough for stdlib PNG header and hash gate. No real art.
+        return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + (
+            struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+
+    def write(self, relative, value):
+        (self.p / relative).write_text(value)
+
+    def save(self):
+        self.write("art/base/character_scale_contract.json", json.dumps(self.cfg))
+
+    def test_positive(self):
+        result = gate.run(self.root)
+        self.assertEqual(result["kick"]["frames"], 4)
+
+    def test_stale_kick2_literal_rejected_before_godot(self):
+        path = self.p / "tests/character_visual_contract_smoke.gd"
+        path.write_text(path.read_text() +
+                        '\nif actor.base_visual_contract_clip == &"base_kick_2_old":')
+        with self.assertRaisesRegex(ValueError, "stale native clip comparator"):
+            gate.run(self.root)
+
+    def test_edited_png_without_updated_approval_rejected(self):
+        png = self.p / "art/base/base_kick_4_80.png"
+        png.write_bytes(self.png(320, 81))
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            gate.run(self.root)
+
+    def test_changed_pixels_or_binary_rejected(self):
+        png = self.p / "art/base/base_kick_4_80.png"
+        png.write_bytes(png.read_bytes() + b"new-art-content")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            gate.run(self.root)
+
+    def test_invalid_support_rejected(self):
+        self.cfg["clips"]["base_kick_4_test"]["foot_contact_px"].pop()
+        self.save()
+        with self.assertRaisesRegex(ValueError, "one grounded support"):
+            gate.run(self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()

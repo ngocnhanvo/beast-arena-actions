@@ -130,6 +130,9 @@ jobs:
           fetch-depth: 1
       - name: Validate pipeline before Godot import
         run: cd pipeline && bash ci/validate.sh
+      - name: Preflight active approved Base sprite contract BEFORE installing Godot
+        shell: bash
+        run: python3 pipeline/ci/approved_sprite_gate.py --game game
       - name: Inventory source-authored sprite clips (PENDING is not art PASS)
         shell: bash
         run: |

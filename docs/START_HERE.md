@@ -1,3 +1,5 @@
+**2026-11-29 early approved-sprite source gate:** after Private checkout, before Godot, check live Base clip IDs across runtime + scene + native tests, PNG dimensions, SHA256 and foot anchors. Includes 5 negative tests; prevents repeat Kick2-vs-Kick4 stale comparator. CI pending. See docs/checkpoints/2026-11-29-00000005-approved-sprite-preflight.md. **Trạng thái: PARTIAL — chưa hoàn tất.**
+
 **2026-11-29 actual manual dispatch and same-tab release PASS:** real manual #46174459349 and Chromium canary #46174429779 SUCCESS; 88.96s dispatch-to-visible in an existing browser tab with new PCK and real Kick4 G four frames. Total new-art assignment-to-owner personal browser remains UNMEASURED. See docs/checkpoints/2026-11-29-00000004-manual-live-tab-canary.md. **Trạng thái: PARTIAL — chưa hoàn tất full owner turnaround.**
 
 **2026-11-29 live-tab manual release canary:** trusted one-shot `[sprite-live-canary]` invokes real workflow_dispatch and measures SAME Chrome tab auto-update to a new versioned PCK, real G and 4 drawn cels; result pending. See `docs/checkpoints/2026-11-29-00000004-manual-live-tab-canary.md`. **Trạng thái: PARTIAL — chưa hoàn tất.**
