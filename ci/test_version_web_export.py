@@ -40,6 +40,13 @@ class ExportVersionTests(unittest.TestCase):
             self.assertIn("history.replaceState(history.state", content)
             self.assertIn("visibilitychange", content)
             self.assertIn("setInterval(", content)
+            self.assertIn("const cadenceMs = ageMs < 600000 ? 5000 : 15000", content)
+            self.assertIn("if (document.hidden) return;", content)
+            self.assertIn("if (Date.now() - lastCheckedAt >= cadenceMs) check();", content)
+            self.assertIn("lastCheckedAt = Date.now()", content)
+            self.assertIn("window.addEventListener('focus', check)", content)
+            self.assertIn("document.addEventListener('visibilitychange'", content)
+            self.assertNotIn("}, 30000);", content)
             self.assertIn("new Engine(GODOT_CONFIG)", content)
             with self.assertRaises(ValueError):
                 module.patch_export(t, SHA, PIPE, "123")

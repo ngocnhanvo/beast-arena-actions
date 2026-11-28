@@ -27,10 +27,16 @@ def freshness_script(release):
   const state = window.__beastReleaseGuard = {
     release: THIS_RELEASE, status: 'checking', probes: 0
   };
+  // Poll a tiny cache-bypassing manifest while the user is watching for a
+  // newly approved sprite. Slow down in long-lived tabs to bound CDN traffic.
+  // Do not poll a hidden tab; visibility/focus events already check instantly.
+  const openedAt = Date.now();
+  let lastCheckedAt = 0;
   let checking = false;
   async function check() {
     if (checking) return;
     checking = true;
+    lastCheckedAt = Date.now();
     state.probes++;
     try {
       const url = new URL('./release.json', location.href);
@@ -69,7 +75,14 @@ def freshness_script(release):
   check();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   window.addEventListener('focus', check);
-  setInterval(() => { if (!document.hidden) check(); }, 30000);
+  setInterval(() => {
+    if (document.hidden) return;
+    // First ten minutes: <=5s detection while awaiting a sprite release.
+    // Thereafter: <=15s for long-lived foreground sessions.
+    const ageMs = Date.now() - openedAt;
+    const cadenceMs = ageMs < 600000 ? 5000 : 15000;
+    if (Date.now() - lastCheckedAt >= cadenceMs) check();
+  }, 5000);
 })();
 </script>
 """
