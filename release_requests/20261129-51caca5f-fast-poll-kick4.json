@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "51caca5f01da58f48434114596cc989f2c0c0ed0",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner asked to complete sprite release speed optimization. Re-release already integrated Kick4 without art changes to verify faster same-tab update."
+}
