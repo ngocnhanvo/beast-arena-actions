@@ -91,20 +91,43 @@ jobs:
             echo "::error::Missing BEAST_ARENA_READ_TOKEN; see docs/SETUP.md."
             exit 1
           fi
-      - name: Checkout PRIVATE game source
-        uses: actions/checkout@v4
-        with:
-          repository: ngocnhanvo/beast-arena
-          ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && inputs.private_source_sha) || 'main' }}
-          token: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
-          persist-credentials: false
-          path: game
-          fetch-depth: 1
       - name: Checkout PUBLIC pipeline scripts
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           path: pipeline
+      # Public push releases the exact pinned approved sprite, regardless of
+      # later PRIVATE docs-only checkpoints. Hourly/manual full QA uses main.
+      - name: Resolve immutable Private game revision
+        id: source-ref
+        shell: bash
+        env:
+          SPRITE_RELEASE: ${{ inputs.sprite_release }}
+          REQUESTED_SHA: ${{ inputs.private_source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            REF="$(tr -d '[:space:]' < pipeline/ci/sprite-release-source.sha)"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]; then
+            REF="$REQUESTED_SHA"
+          else
+            REF="main"
+          fi
+          if [[ "$REF" != "main" && ! "$REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Private source ref must be main or exactly 40 lower-case hex characters."
+            exit 1
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Resolved immutable game revision: $REF"
+      - name: Checkout PRIVATE game source
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/beast-arena
+          ref: ${{ steps.source-ref.outputs.ref }}
+          token: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
+          persist-credentials: false
+          path: game
+          fetch-depth: 1
       - name: Validate pipeline before Godot import
         run: cd pipeline && bash ci/validate.sh
       - name: Inventory source-authored sprite clips (PENDING is not art PASS)

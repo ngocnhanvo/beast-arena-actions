@@ -22,3 +22,8 @@ Run new CI to terminal and download/read exact evidence. If any format/runtime m
 - Stronger follow-up: assert **Godot browser network actually fetched** content-hashed PCK and manifest pipeline SHA, not merely HTTP200 when separately requesting pack. New run pending.
 - Caveat: single-trigger manual `workflow_dispatch` path has been added but GitHub connector cannot dispatch it directly, so only Public push fastlane is end-to-end tested at this point. User's actual browser cache behavior still not measured.
 **Trạng thái: PARTIAL — chưa hoàn tất.**
+
+### Terminal browser PCK network verification
+PUBLIC pipeline `43cd9d2d488546f3ef38d4bfb9e2c2dcc8e6ab55`, [#46172922898](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46172922898) completed SUCCESS 2026-11-28T17:54:00Z to 17:55:30Z (**90s**). Godot + Pages + exact canonical no-query Chromium PASS. Browser test now requires the *real Godot loader network request* to match content-hashed PCK, the manifest pipeline/source SHAs and actual 4 Kick4 drawn frames. A standalone test GET cannot create a false PASS. Native tests/real export `BEAST_VERSIONED_PCK_PASS` and browser `CANONICAL_KICK4_REAL_INPUT_AND_DRAW_PASS` in real job logs. The source SHA was `51caca5f01da58f48434114596cc989f2c0c0ed0`.
+- New control: Public push always checks out the SHA in `ci/sprite-release-source.sha` instead of floating Private main; otherwise a Private docs-only checkpoint causes a false mismatch on the next Public release. Manual sprite release continues to checkout explicitly supplied SHA; scheduled and regular manual full QA checkout main. This change needs one final Public CI run before PASS.
+**Trạng thái: PARTIAL — chưa hoàn tất kiểm chứng cuối.**
