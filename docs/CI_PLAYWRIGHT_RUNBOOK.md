@@ -1067,3 +1067,10 @@ After exact one-file owner-directed request and Private ancestor validation, sta
 
 ### 2026-11-29 active-tab manifest freshness measured
 New exported Web HTML uses 5s visible-only manifest checks during first 10min, then 15s; focus/visibility immediate; no hidden periodic calls or overlapping requests. Verified native/Pages/Chrome #46178875410, exact one-file parent #46179084314 and child #46179095862 all terminal SUCCESS. Preopened Chrome request-to-visible ~74s vs 97s vs 125s prior. Pages deploy-to-visible 1.74s. Checkpoint docs/checkpoints/2026-11-29-00000008-visible-tab-fast-poll.md. New-art owner device 50% NOT proven.
+
+
+## 2026-11-29 — Web template cache family v2: actual warm-hit proof
+- The initial 10MB `web_release.zip`-only cache FAILED on no-thread Web export (#46179790723) because `web_nothreads_release.zip` and `web_nothreads_debug.zip` were required. CI correctly blocked Pages. Full cache fallback #46179615754 had already PASS.
+- `build.yml` now caches all four `web*.zip` Godot 4.7.2 Web variants in versioned `beast-arena-public-godot-web-family-4.7.2-linux-v2`, retains original full templates fallback for cache misses and full/Windows lane, and asserts four files before export. `ci/validate.sh` guards contract. No PRIVATE game source cached.
+- Actual seed/fallback #46179949555 SUCCESS. Actual warm #46180111261 SUCCESS native+Web root/Physics V2+Pages+canonical G four frames; new compressed Web-family cache 88,337,297 bytes (~84MB) vs old full 1,263,385,557 bytes (~1205MB), about 93% smaller; direct cache restore transfer ~2.8s warm vs ~4.7s fallback in observed logs. End-to-end workflow acceleration NOT proven from these variable samples; full chat-to-personal-user-device <7.5min still UNMEASURED. See checkpoint 2026-11-29-00000009-web-template-cache.md.
+**Trạng thái: PARTIAL — chưa hoàn tất mục tiêu thời gian tổng.**
