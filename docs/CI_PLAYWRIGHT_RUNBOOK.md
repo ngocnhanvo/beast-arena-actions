@@ -1106,3 +1106,29 @@ New exported Web HTML uses 5s visible-only manifest checks during first 10min, t
 - Live push [#46184044190](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46184044190) TERMINAL SUCCESS, approved exact source SHA 41fd9dfa, Godot native + Web cache HIT, Pages reported success at 20:01:01.826Z, canonical actual Idle12 Walk4 Punch4 Kick4 browser PASS 20:01:28.641Z. Versioned pack SHA256 `6fba91faba58efa2279ce9023729fdec6ca2ac5167eb34bedaf470ce2111a513`.
 - Limitation: this was a push, NOT actual `schedule` event. Static condition proves guard is present, but a subsequent real schedule run must be inspected to verify no Pages deploy job. No new sprite/owner-local receipt, so original >15min to <7.5min owner full wait still UNMEASURED. See checkpoint 00000013.
 **Trạng thái: PARTIAL — chưa hoàn tất mục tiêu chính và lịch schedule thực tế.**
+
+## 2026-11-29 — Safe one-command release request from owner-approved Private SHA
+After the owner explicitly instructs an IN-GAME REVIEW, commit approved art only in Private and obtain its exact immutable 40-hex SHA. In an authorized, clean Public `main` Git checkout with an up-to-date `origin/main`, use:
+
+```bash
+# Inspect generated request destination without writing or publishing:
+python3 ci/prepare_approved_sprite_release.py \
+  --source-sha "<EXACT_PRIVATE_COMMIT_SHA>" \
+  --slug "name-of-approved-motion" \
+  --owner-request "Owner explicitly authorized this exact sprite for in-game review."
+
+# Only after actual owner signoff and with BEAST_ARENA_READ_TOKEN
+# already securely set in the shell environment:
+python3 ci/prepare_approved_sprite_release.py \
+  --source-sha "<EXACT_PRIVATE_COMMIT_SHA>" \
+  --slug "name-of-approved-motion" \
+  --owner-request "Owner explicitly authorized this exact sprite for in-game review." \
+  --owner-confirmed --push
+```
+
+- Default is no-side-effects DRY RUN. `--write --owner-confirmed` only prepares JSON locally, no Git commit/push. `--push --owner-confirmed` checks local clean `main` identical to fetched `origin/main`, verifies Private ancestry with `BEAST_ARENA_READ_TOKEN`, refuses same-source repeat unless explicitly overridden, checks the shared release request schema, commits exactly one NEW `release_requests/*.json` file and pushes using authorized local Git credentials (no force). Do not run with ordinary GitHub Actions GITHUB_TOKEN expecting recursive push-triggered workflow; it is a local authorized Git workflow.
+- If push response is ambiguous, INSPECT remote commit and Actions before any retry. Do NOT silently create a second request. A successful push is only `PUSHED_PENDING_GITHUB_ACTIONS`, not deployment proof. Watch one-file parent, triggered child, native/Pages/actual canonical Chrome and gather owner Shift+F8 receipt. Actual art owner approval is distinct from automatic tests.
+- Public b65d6c72 adds eight adversarial tests, including real one-file push to temporary LOCAL bare Git remote, dirty and stale checkout refusal; no actual NEW sprite released by this tool on this turn.
+- Verified real build [#46184926003](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46184926003) terminal SUCCESS: preflight eight tests (~0.22s), build eight tests (~0.13s), exact approved Private 41fd9dfa, template cache HIT, Godot, Pages 20:10:54.846Z, canonical four-clip real browser 20:11:28.736Z, PCK SHA256 `37cb890edbfb5bbbde7487c818305669be6aed3b55365476f7b58aa03b9e4e83`. This verifies CLI tests + same-source regression, NOT new-art source-to-owner performance.
+- Next post-fix actual `schedule` execution needs separate evidence of Pages job SKIPPED. Original new art assignment >15m to actual user PC <7.5m remains UNMEASURED. See checkpoint 00000014.
+**Trạng thái: PARTIAL — chưa hoàn tất.**
