@@ -125,7 +125,8 @@ class PreparedReleaseTests(unittest.TestCase):
         self._setup_test_remote()
         prepared = self.deliver(write=True, owner_confirmed=True)
         self.assertEqual(prepared["status"], "PREPARED_NOT_DEPLOYED")
-        self.assertEqual(command(self.root, "status", "--porcelain"),
+        self.assertEqual(command(self.root, "status", "--porcelain",
+                                 "--untracked-files=all"),
                          "?? " + prepared["path"])
         calls = []
         result = self.deliver(

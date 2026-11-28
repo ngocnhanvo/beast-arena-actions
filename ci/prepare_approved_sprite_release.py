@@ -90,7 +90,7 @@ def deliver(root, sha, slug, owner_request, *, owner_confirmed=False,
         # A valid --write artifact may be reused by --push, but never a
         # symlink, tampered payload, or unexpected pre-existing request.
         if not push:
-            raise ValueError("release request path already exists")
+            raise ValueError("source SHA already has a release request; path already exists")
         if file.is_symlink() or file.read_text(encoding="utf-8") != payload:
             raise ValueError("prepared request differs from exact owner-approved payload")
     if push:
