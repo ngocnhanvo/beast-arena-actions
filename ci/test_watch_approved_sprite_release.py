@@ -148,6 +148,27 @@ class WatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid"):
             watch.watch_release(PUBLIC, PRIVATE, api=f.api, poll_seconds=0)
 
+    def test_resume_old_parent_and_child_without_relisting_history(self):
+        f = FakeGitHub()
+        f.phase = 3
+        result = self.check(f, parent_run_id=46181143002,
+                            child_run_id=46181161231)
+        self.assertEqual(result["status"],
+            "CI_PAGES_CANONICAL_CHROMIUM_PASS_OWNER_PC_NOT_VERIFIED")
+        self.assertFalse(any("?event=" in path for path, _ in f.requests))
+
+    def test_resume_rejects_wrong_child_sha_or_untrusted_id(self):
+        f = FakeGitHub()
+        f.phase = 3
+        f.child["head_sha"] = "a" * 40
+        with self.assertRaisesRegex(ValueError, "Child GitHub Actions identity"):
+            self.check(f, parent_run_id=46181143002,
+                       child_run_id=46181161231)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            self.check(FakeGitHub(), parent_run_id=0)
+        with self.assertRaisesRegex(ValueError, "requires parent_run_id"):
+            self.check(FakeGitHub(), child_run_id=46181161231)
+
     def test_out_of_window_child_does_not_match(self):
         f = FakeGitHub()
         f.child["created_at"] = "2026-11-28T20:26:13Z"

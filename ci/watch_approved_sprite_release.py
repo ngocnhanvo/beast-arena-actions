@@ -62,16 +62,22 @@ def utc_stamp(value):
 
 
 def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
-                  poll_seconds=12, api=github_get, now=time.monotonic,
-                  sleep=time.sleep):
+                  poll_seconds=12, parent_run_id=None, child_run_id=None,
+                  api=github_get, now=time.monotonic, sleep=time.sleep):
     if not (isinstance(public_sha, str) and SHA.fullmatch(public_sha) and
             isinstance(private_sha, str) and SHA.fullmatch(private_sha)):
         raise ValueError("PUBLIC and PRIVATE source SHAs must be full 40 lowercase hex")
     if not 1 <= poll_seconds <= 120 or not 1 <= timeout_seconds <= 3600:
         raise ValueError("Invalid watch timeout or poll interval")
+    if parent_run_id is not None and (type(parent_run_id) is not int or parent_run_id <= 0):
+        raise ValueError("parent_run_id must be a positive integer")
+    if child_run_id is not None and (type(child_run_id) is not int or child_run_id <= 0):
+        raise ValueError("child_run_id must be a positive integer")
+    if child_run_id is not None and parent_run_id is None:
+        raise ValueError("Resume with child_run_id requires parent_run_id")
     deadline = now() + timeout_seconds
-    parent_id = None
-    child_id = None
+    parent_id = parent_run_id
+    child_id = child_run_id
     parent_created = None
     parent = None
     child = None
@@ -92,9 +98,12 @@ def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
         else:
             parent = api("/actions/runs/" + str(parent_id), token)
             if (parent.get("head_sha") != public_sha or
+                    parent.get("head_branch") != "main" or
                     parent.get("event") != "push" or
                     parent.get("path") != PARENT_PATH):
                 raise ValueError("Parent GitHub Actions identity changed")
+            if parent_created is None:
+                parent_created = utc_stamp(parent["created_at"])
         if parent:
             if parent.get("status") == "completed" and parent.get("conclusion") != "success":
                 raise RuntimeError("Approved parent %s failed: %s" %
@@ -164,12 +173,17 @@ def main():
     parser.add_argument("--private-sha", required=True)
     parser.add_argument("--timeout-seconds", type=int, default=1020)
     parser.add_argument("--poll-seconds", type=int, default=12)
+    parser.add_argument("--parent-run-id", type=int, default=None,
+                        help="optional exact known parent ID; skip last-100-run discovery")
+    parser.add_argument("--child-run-id", type=int, default=None,
+                        help="optional exact known child ID for old/historical release")
     args = parser.parse_args()
     try:
         result = watch_release(
             args.public_sha, args.private_sha,
             token=os.environ.get("GH_TOKEN") or os.environ.get("BEAST_ARENA_READ_TOKEN", ""),
-            timeout_seconds=args.timeout_seconds, poll_seconds=args.poll_seconds)
+            timeout_seconds=args.timeout_seconds, poll_seconds=args.poll_seconds,
+            parent_run_id=args.parent_run_id, child_run_id=args.child_run_id)
     except (ValueError, RuntimeError, TimeoutError, TypeError, KeyError) as exc:
         parser.exit(2, "APPROVED_SPRITE_RELEASE_WATCH_FAIL: " + str(exc)
                     + "\nAlready pushed? Inspect existing run IDs; NEVER auto-push again.\n")
