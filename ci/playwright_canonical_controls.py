@@ -1,4 +1,8 @@
-"""Verify real G input and all four actually drawn Kick4 frames on the user's EXACT no-query URL."""
+"""Verify native Base Idle/Walk/Punch/Kick drawn on the real canonical user URL.
+
+Compatibility with pre-probe approved Kick4 revision is retained for the
+Public pipeline push. New game revisions must expose full draw evidence.
+"""
 import json
 import os
 from pathlib import Path
@@ -105,11 +109,81 @@ def main():
                 raise AssertionError("Kick4 was drawn but not all four phases presented")
             report["drawn"] = drawn
             report["steps"].append("four_right_leg_kick_cels_actually_drawn_by_PixelView")
+            # One canonical owner-facing build must show the ACTUAL newly
+            # integrated Idle/Walk/Punch pixels, not pass solely because the
+            # old Kick4 input G still works. The previously approved compiled
+            # SHA predates these read-only draw counters.
+            legacy_source = "51caca5f01da58f48434114596cc989f2c0c0ed0"
+            if start.get("source_sha") == legacy_source:
+                report["multi_clip_status"] = "LEGACY_KICK4_ONLY"
+                report["steps"].append("legacy_source_has_no_other_clip_draw_probes")
+            else:
+                required = ("idle_drawn_frames", "walk_drawn_frames",
+                            "punch_drawn_frames", "punch_presented_frames",
+                            "accepted_punch_count", "punch_hand",
+                            "idle_native_frame_count", "walk_native_frame_count",
+                            "punch_native_frame_count")
+                missing = sorted(k for k in required if k not in start)
+                if missing:
+                    raise AssertionError("New game must expose all Base clip draw probes: " + repr(missing))
+                for name, count in (("idle", 12), ("walk", 4), ("punch", 4)):
+                    if start[name + "_native_frame_count"] != count:
+                        raise AssertionError(name + " native frame count mismatch")
+                # IDLE: verify every cel was actually drawn, not merely selected
+                # by the animation controller. Native 12 x 100ms breathing.
+                idle = await_proof(page,
+                    "[0,1,2,3,4,5,6,7,8,9,10,11].every(i=>s.idle_drawn_frames.includes(i))",
+                    14000)
+                report["idle"] = idle["idle_drawn_frames"]
+                report["steps"].append("idle12_all_cels_actually_drawn")
+                # WALK: hold physical D direction long enough for four
+                # world-distance keyed 0.756m poses at 4.2m/s. No test-only
+                # Godot scene commands or ?e2e=1 query.
+                page.keyboard.down("d")
+                try:
+                    walk = await_proof(page,
+                        "[0,1,2,3].every(i=>s.walk_drawn_frames.includes(i))",
+                        18000)
+                finally:
+                    page.keyboard.up("d")
+                report["walk"] = walk["walk_drawn_frames"]
+                report["steps"].append("walk4_all_cels_actually_drawn_under_real_D")
+                # Wait for the previous attack/motion to finish before F.
+                await_proof(page, "s.last_attack_id === 'front_kick' && "
+                    "s.walk_active === false && s.idle_drawn_frames.length >= 12",
+                    8000)
+                # PUNCH: one real F right strike, one left strike. Per-attack
+                # draw history is reset at the next accepted attack, so each
+                # hand must be sampled before pressing F again.
+                punch_results = []
+                for hand, required_cels in (("right", [0,1,2]), ("left", [2,3])):
+                    previous = await_proof(page, "s.ready === true")
+                    previous_count = int(previous["accepted_punch_count"])
+                    page.keyboard.press("f")
+                    wanted = "[" + ",".join(str(i) for i in required_cels) + "]"
+                    predicate = ("s.accepted_punch_count > " + str(previous_count)
+                        + " && s.punch_hand === '" + hand + "'"
+                        + " && " + wanted + ".every(i=>s.punch_drawn_frames.includes(i))"
+                        + " && " + wanted + ".every(i=>s.punch_presented_frames.includes(i))")
+                    punch = await_proof(page, predicate, 15000)
+                    punch_results.append({"hand": hand, "drawn": punch["punch_drawn_frames"],
+                                          "presented": punch["punch_presented_frames"]})
+                    if hand == "right":
+                        # Input blocked during startup/active/recovery: a
+                        # second F must be sent after first attack completes.
+                        page.wait_for_timeout(900)
+                report["punch"] = punch_results
+                report["steps"].append("punch4_real_right_and_left_F_drawn")
+                report["multi_clip_status"] = "PASS_ALL_BASE_CLIPS_DRAWN"
+                page.screenshot(path=str(OUT / "after-all-base-clips.png"), full_page=True)
             page.screenshot(path=str(OUT / "after-g.png"), full_page=True)
             if errors:
                 raise AssertionError("Browser errors: " + repr(errors))
-            report["status"] = "PASS_CANONICAL_G_REAL_INPUT_AND_DRAW"
-            print("CANONICAL_KICK4_REAL_INPUT_AND_DRAW_PASS: no query, no click, actual G, ALL four kick poses drawn")
+            report["status"] = ("PASS_CANONICAL_ALL_BASE_CLIPS_DRAWN"
+                if report.get("multi_clip_status") == "PASS_ALL_BASE_CLIPS_DRAWN"
+                else "PASS_CANONICAL_G_REAL_INPUT_AND_DRAW_LEGACY")
+            print("CANONICAL_BASE_VISUAL_INPUT_AND_DRAW_PASS: status=%s no-query exact URL" %
+                report["status"], flush=True)
         except Exception as exc:
             report["status"] = "FAIL"
             report["reason"] = str(exc)
