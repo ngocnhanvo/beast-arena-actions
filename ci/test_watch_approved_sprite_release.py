@@ -27,7 +27,7 @@ class FakeGitHub:
             "status": "in_progress", "conclusion": None,
         }
         self.child = {
-            "id": 46181161231, "head_branch": "main",
+            "id": 46181161231, "head_branch": "main", "head_sha": PUBLIC,
             "path": watch.CHILD_PATH, "event": "workflow_dispatch",
             "display_title": "Sprite release " + PRIVATE,
             "created_at": "2026-11-28T19:26:13Z",
@@ -127,6 +127,12 @@ class WatchTests(unittest.TestCase):
             watch.watch_release(
                 "9" * 40, PRIVATE, token="safe-test", api=f.api,
                 now=f.now, sleep=f.sleep, poll_seconds=1, timeout_seconds=3)
+
+    def test_child_must_match_exact_one_file_public_commit(self):
+        f = FakeGitHub()
+        f.child["head_sha"] = "a" * 40
+        with self.assertRaises(TimeoutError):
+            self.check(f)
 
     def test_wrong_private_sha_never_claims_success(self):
         f = FakeGitHub()

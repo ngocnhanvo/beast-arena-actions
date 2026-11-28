@@ -105,6 +105,7 @@ def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
                     lambda r: (r.get("event") == "workflow_dispatch"
                                and r.get("path") == CHILD_PATH
                                and r.get("head_branch") == "main"
+                               and r.get("head_sha") == public_sha
                                and r.get("display_title") == "Sprite release " + private_sha
                                and parent_created <= utc_stamp(r.get("created_at"))
                                <= parent_created + timedelta(minutes=13)),
@@ -114,6 +115,7 @@ def watch_release(public_sha, private_sha, *, token="", timeout_seconds=1020,
             else:
                 child = api("/actions/runs/" + str(child_id), token)
                 if (child.get("event") != "workflow_dispatch" or
+                        child.get("head_sha") != public_sha or
                         child.get("path") != CHILD_PATH or
                         child.get("display_title") != "Sprite release " + private_sha):
                     raise ValueError("Child GitHub Actions identity changed")
