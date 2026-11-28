@@ -69,3 +69,5 @@ QUY TẮC:
 Use Public build.yml workflow_dispatch sprite_release=true, private_source_sha=exact 40-hex Private commit, deploy_pages=true instead of second SHA-pin commit. Keep native QA, exact canonical browser proof and source/hash checks, and separate owner-art acceptance. Review latest checkpoint. Measure user assignment-to-visible, not only CI.
 
 2026-11-29: For approved in-game art, create ONE new Public main release_requests/YYYYMMDD-SHA8-name.json file alone, not a manual SHA pin update. Use docs/CI_PLAYWRIGHT_RUNBOOK.md. Real #46176731255 auto-dispatch #46176786749 SUCCESS and real preopened Chrome 90.43s. No auto-art signoff.
+
+2026-11-29: Approved sprite one-file workflow now early-dispatches Godot BEFORE Python/Chrome warmup. It reuses actual run ID and fails closed if Chrome loaded the new revision before opening; never trigger twice. Observed A/B unchanged Kick4 Public #46177966660 -> #46177984780 all SUCCESS, ~97s request-to-visible vs ~125s, ~22.6% improvement. Original chat-to-user-browser >=50% not measured. Follow checkpoint 2026-11-29-00000007.

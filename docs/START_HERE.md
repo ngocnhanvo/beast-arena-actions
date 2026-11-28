@@ -1,3 +1,5 @@
+**2026-11-29 early-dispatch parallel Chrome verified:** Public 5edeccb; A/B one-file #46177966660 auto-dispatched #46177984780, both SUCCESS. Same Kick4 live Chrome file-to-visible ~97s vs 125s (22.6% faster), dispatch-to-visible 85.35s, PCK/Pages/G4 PASS. User NEW-sprite task-to-personal-browser 50% not measured. See checkpoint 00000007. **Trạng thái: PARTIAL — chưa hoàn tất.**
+
 2026-11-29 early dispatch: approved source validated then native run starts before Python/Chrome warmup; browser must prove it opened before the new release, no duplicate dispatch. Pending actual CI/Chrome. See checkpoint 2026-11-29-00000007-early-dispatch-parallel-browser.md. Trạng thái: PARTIAL — chưa hoàn tất.
 
 2026-11-29 single approved sprite request automation proven: Public #46176731255 auto-dispatched #46176786749; both SUCCESS. Existing Chrome tab loaded immutable PCK and real Kick4 G in 90.43s from dispatch; file creation-to-visible about 125s. See checkpoint 2026-11-29-00000006. Full new-art assignment-to-owner wait NOT MEASURED; Trạng thái: PARTIAL — chưa hoàn tất.
