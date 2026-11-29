@@ -121,14 +121,15 @@ def main():
                 start_land = int(before_jump["landing_events"])
                 start_punches = int(before_jump["accepted_punch_count"])
                 start_kicks = int(before_jump["accepted_kick_count"])
-                page.keyboard.down("f")
-                # Give the browser/engine a genuine held-key overlap shorter
-                # than ArcadeInput.CHORD_TICKS (7 physical ticks, ~117ms).
-                page.wait_for_timeout(45)
+                # Browser dispatch can stall mid-call: a 45ms F lead
+                # previously consumed the 7-tick chord buffer as a PUNCH.
+                # Press G then F with no artificial delay between keydowns,
+                # retain their shared hold for 65ms, and release both.
                 page.keyboard.down("g")
-                page.wait_for_timeout(40)
-                page.keyboard.up("g")
+                page.keyboard.down("f")
+                page.wait_for_timeout(65)
                 page.keyboard.up("f")
+                page.keyboard.up("g")
                 try:
                     jump_started = await_proof(page,
                         "s.jump_events > " + str(start_jump), 8000)

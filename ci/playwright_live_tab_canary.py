@@ -172,10 +172,11 @@ def main():
                                 raise AssertionError("New owner Jump6 native dimensions invalid")
                             page.wait_for_timeout(950)
                             starting_jump_events = int(new_proof["jump_events"])
-                            page.keyboard.down("f")
                             page.keyboard.down("g")
-                            page.keyboard.up("g")
+                            page.keyboard.down("f")
+                            page.wait_for_timeout(65)
                             page.keyboard.up("f")
+                            page.keyboard.up("g")
                             page.wait_for_function(
                                 "() => {const p=window.__beastCanonicalInputProof;"
                                 "return p?.jump_events>" + str(starting_jump_events) + " && "

@@ -1192,3 +1192,6 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 
 ## 2026-11-29 — Chrome Jump6 chord diagnostic requirement
 - First release child #46235085170: native+Pages succeeded, canonical real F+G returned Timeout while waiting for combined jump+landing+six drawn frames. Browser proof artifact #15300050655 lacked post-FG probe; cannot infer root cause. Public fix staggers held keys (F before G 45ms then both held 40ms, within 7 input ticks), splits diagnostic conditions, prints full safe read-only proof on failure, retains fail-closed invariant. Run fresh exact SHA release; no claim that deploy is quality-verified until Chrome PASS.
+
+## 2026-11-29 — Playwright G-first F+G chord
+- Child #46235978647 logged jump_events=0, accepted_punch_count=1, so F-first artificial 45ms delay caused an ordinary punch in slow runner. Updated canonical and preopened-tab test to down G immediately followed by F, hold both 65ms, release F then G. Never remove jump=1/no phantom strike/all 6 frames requirements. New owner-release checkpoint must await terminal native/Chrome proof.
