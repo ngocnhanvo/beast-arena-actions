@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "03f89029d823ecacff8b12cdb99b86750e9689ab",
+  "qa_scope": "LOW_FPS_NATIVE_NONDEPLOY"
+}
