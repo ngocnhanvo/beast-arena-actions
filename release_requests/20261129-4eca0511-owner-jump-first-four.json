@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "4eca05118cfab59c7b065ec386af9fe909b86ac2",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Use ONLY the FIRST FOUR of six original native 80px F+G Jump poses: source indexes 0,1,2,3. Two last source poses are archived but must never play. Keep original Idle12/Walk4/Punch4/Kick6, real 60Hz jump motor, 80px art and original pixels unchanged."
+}
