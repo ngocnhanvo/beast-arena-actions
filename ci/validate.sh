@@ -48,6 +48,31 @@ assert "vars.AUTO_DEPLOY_PAGES" not in upload.split("if: ", 1)[1].split("\n", 1)
 assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$CACHE_HIT" == "true" ]]' in w
 assert "PAGES_CACHE_HIT" not in w
 print("SCHEDULED_PRIVATE_MAIN_NONDEPLOY_CONTRACT_PASS")
+# Hourly QA is a native test lane, not an export or Private release lane.
+# Its own concurrency group prevents schedule runs delaying approved sprites.
+assert "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}" in w, "scheduled QA must not share sprite release queue"
+def condition_for_step(name):
+    matches = list(re.finditer(r"^      - name: " + re.escape(name) + r"\n(?P<body>.*?)(?=^      - name:|^  deploy-pages:|\Z)", w, re.M | re.S))
+    assert len(matches) == 1, "missing or ambiguous protected step: " + name
+    conditions = re.findall(r"^        if: (.+)$", matches[0].group("body"), re.M)
+    assert len(conditions) == 1, "missing unique if for protected step: " + name
+    return conditions[0]
+native_only_skip = (
+    "Restore cached full Godot 4.7.2 export templates (fallback or full lane)",
+    "Install export templates only on both cache misses",
+    "Validate cached/fresh export templates",
+    "Export Web and Windows",
+    "Export isolated Physics V2 Web preview (does not replace main game)",
+    "Version Godot Web pack and add browser freshness guard",
+    "Package compiled exports only",
+    "Upload to PRIVATE repo release (optional)",
+)
+for name in native_only_skip:
+    assert "github.event_name != 'schedule'" in condition_for_step(name), "hourly QA must skip export side effect: " + name
+assert condition_for_step("Publish PUBLIC binary artifacts (explicit opt-in)") == "github.event_name == 'workflow_dispatch' && inputs.publish_public_artifacts == true"
+for name in ("Import project headlessly (fail on script compile errors)", "Test original 12-cel Base fighter sprite and active 2v2 scene", "Test owner-approved four-cel Base walk with real grounded physics", "Test data driven V2 3D combat boxes and frame timeline"):
+    assert "github.event_name != 'schedule'" not in condition_for_step(name), "hourly native QA test disabled: " + name
+print("SCHEDULED_NATIVE_ONLY_NO_PRIVATE_RELEASE_CONTRACT_PASS")
 PY
 # Sprite-only Web template cache must never disable the full Windows build.
 # Both cache misses must retain installer fallback and strict artifact check.

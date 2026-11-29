@@ -33,14 +33,13 @@ on:
 permissions:
   contents: read
 
-# Never cancel a running owner-approved release due to concurrent
-# CI tooling pushes or hourly checks. A cancelled live release leaves a
-# stale owner tab and can waste the entire art-to-game turnaround.
-# Job timeout-minutes and fail-closed export/browser gates remain mandatory.
-# GitHub may coalesce/reorder pending runs; ONLY the running release is
-# protected here, not every queued CI update.
+# Hourly native-only QA MUST NOT queue in front of an approved sprite release.
+# Keep release/build pushes serialized, and protect an ACTIVE approved release
+# from cancellation. Scheduled QA has no Pages or binary release side effects.
+# A running scheduled QA may execute concurrently with an approved release,
+# but never races it for Pages deployment; GitHub can coalesce PENDING runs.
 concurrency:
-  group: beast-arena-public-ci
+  group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}
   cancel-in-progress: false
 
 jobs:
@@ -342,13 +341,13 @@ jobs:
           key: beast-arena-public-godot-web-family-4.7.2-linux-v2
       - name: Restore cached full Godot 4.7.2 export templates (fallback or full lane)
         id: templates-cache
-        if: steps.change-gate.outputs.skip_build != 'true' && (steps.lane.outputs.fastlane != 'true' || steps.web-template-cache.outputs.cache-hit != 'true')
+        if: steps.change-gate.outputs.skip_build != 'true' && (steps.lane.outputs.fastlane != 'true' || steps.web-template-cache.outputs.cache-hit != 'true') && github.event_name != 'schedule'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/4.7.2.stable
           key: beast-arena-public-godot-export-templates-4.7.2-linux-v1
       - name: Install export templates only on both cache misses
-        if: steps.change-gate.outputs.skip_build != 'true' && steps.templates-cache.outputs.cache-hit != 'true' && steps.web-template-cache.outputs.cache-hit != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.templates-cache.outputs.cache-hit != 'true' && steps.web-template-cache.outputs.cache-hit != 'true' && github.event_name != 'schedule'
         shell: bash
         run: bash pipeline/ci/install_templates.sh
       - name: Save Web-family templates for the NEXT sprite fastlane
@@ -358,14 +357,14 @@ jobs:
           path: ~/.local/share/godot/export_templates/4.7.2.stable/web*.zip
           key: beast-arena-public-godot-web-family-4.7.2-linux-v2
       - name: Validate cached/fresh export templates
-        if: steps.change-gate.outputs.skip_build != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && github.event_name != 'schedule'
         run: |
           set -euo pipefail
           for template in web_release.zip web_debug.zip web_nothreads_release.zip web_nothreads_debug.zip; do
             test -s "$HOME/.local/share/godot/export_templates/4.7.2.stable/$template"
           done
       - name: Export Web and Windows
-        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true' && github.event_name != 'schedule'
         shell: bash
         run: |
           set -euo pipefail
@@ -388,7 +387,7 @@ jobs:
           test -s game/build/web/index.pck
           echo "Fastlane preserves the existing / route and /physics-v2/ route."
       - name: Export isolated Physics V2 Web preview (does not replace main game)
-        if: steps.change-gate.outputs.skip_build != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && github.event_name != 'schedule'
         shell: bash
         run: |
           set -euo pipefail
@@ -399,7 +398,7 @@ jobs:
           test -s game/build/web/physics-v2/index.pck
           echo "Isolated Physics V2 Web preview exported to /physics-v2/."
       - name: Version Godot Web pack and add browser freshness guard
-        if: steps.change-gate.outputs.skip_build != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && github.event_name != 'schedule'
         env:
           SOURCE: ${{ steps.source-sha.outputs.sha }}
         run: |
@@ -411,7 +410,7 @@ jobs:
           test -s game/build/web/physics-v2/release.json
 
       - name: Package compiled exports only
-        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true' && github.event_name != 'schedule'
         shell: bash
         run: |
           set -euo pipefail
@@ -428,7 +427,7 @@ jobs:
         with:
           path: game/build/web
       - name: Upload to PRIVATE repo release (optional)
-        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
+        if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true' && github.event_name != 'schedule'
         shell: bash
         env:
           PRIVATE_RELEASE_TOKEN: ${{ secrets.BEAST_ARENA_RELEASE_TOKEN }}
@@ -469,7 +468,7 @@ jobs:
             echo "Private release uploaded."
           fi
       - name: Publish PUBLIC binary artifacts (explicit opt-in)
-        if: inputs.publish_public_artifacts == true
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_public_artifacts == true
         uses: actions/upload-artifact@v4
         with:
           name: beast-arena-public-exports
@@ -495,6 +494,9 @@ jobs:
           HAS_PRIVATE_RELEASE_TOKEN: ${{ secrets.BEAST_ARENA_RELEASE_TOKEN != '' }}
         run: |
           echo "## Beast Arena public-runner build" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            echo "Hourly NATIVE-ONLY QA: no Web/Windows exports, no PRIVATE release, no PUBLIC artifacts, no Pages deploy." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "Source: private repository ngocnhanvo/beast-arena" >> "$GITHUB_STEP_SUMMARY"
           echo "Public artifacts requested: $PUBLIC_UPLOAD" >> "$GITHUB_STEP_SUMMARY"
           echo "Private release token configured: $HAS_PRIVATE_RELEASE_TOKEN" >> "$GITHUB_STEP_SUMMARY"
