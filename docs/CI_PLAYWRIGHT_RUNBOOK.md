@@ -1212,3 +1212,9 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 - Approved sprite build.yml now invokes the same native test STRICTLY **before** Web export, Pages upload and real Chromium. `ci/validate.sh` static assertions + QA-request unittest ensure build-gate order, immutable source, and no unauthorized QA deploy. A source/test/metadata failure cannot publish a new Web PCK.
 - Previous verified config push isolation #46237328237 took 15sec, preflight only and Pages SKIPPED. The new QA-only run needs terminal status for exact Private SHA before claiming native PASS; no new owner-art release just to verify CI.
 - User baseline ~30min to see new sprite; release+retries alone 18m47s on Jump6. The 50% task-to-owner-target remains UNMEASURED until a subsequent actual owner-approved sprite and personal device receipt.
+
+## 2026-11-29 — Native slow-fps gate terminal QA evidence
+- Public CI config commit `0cde69d01e496594c630c646c7f22d41d800fbbb`, preflight-only #46238282495 TERMINAL SUCCESS, build/Pages SKIPPED.
+- First exact native-only request #46238321277 FAILED early due missing shared draw API in Private source; no deploy. Fixed target `03f89029d823ecacff8b12cdb99b86750e9689ab`.
+- Second exact native-only request #46238439232 TERMINAL SUCCESS in 34s. Godot real scene motor remains 60Hz, renderer sampled at 5/10/20/60 FPS; each had [0..5] ordered 80px poses, jump=1, land=1, max height ~1.098m, no extra F/G attack, fixed ground shadow, Idle12 restored. Full build.yml now blocks Web export/Pages on this native test; QA-only workflow never deploys.
+- This proves a formerly late native/scene failure can be caught before export. True slow GPU/browser Chrome still requires actual owner-approved deployment; user task-to-own-device <=15min target not yet measured. Checkpoint 00000040.

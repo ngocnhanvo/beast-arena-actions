@@ -1,0 +1,18 @@
+# 2026-11-29 — Early native 5/10/20/60FPS release gate verified in real GitHub Actions
+
+## Design and owner latency
+- Owner previously waited ~30min from new Jump6 assignment to in-game appearance. Release attempts alone from first request to terminal success took 18m47s and four failed Web/Pages/Chrome runs. Separating config-only pushes from expensive build/Pages was already verified in 15s (Public #46237328237). Full >=50% task-to-owner-device reduction is NOT measured.
+- Private target source: `03f89029d823ecacff8b12cdb99b86750e9689ab`, no approved Base atlas/physics/combat change (Jump6 alpha SHA256 remains `136734653f53dc5f35c03224b64a6c064a3dd06432664332089208db53139dc6`). PRIVATE latest docs-only HEAD may differ; deployed owner game still exact `6acfa78cd4ddad452e416d9baf7ac082e466814f`.
+
+## New workflow: genuine source-pinned Godot test before deploy
+- New `.github/workflows/native-sprite-low-fps-qa.yml` responds only to an ADD of exactly one `qa_requests/*.json` in Public main; `ci/native_sprite_qa_gate.py` enforces exact immutable 40-hex Private SHA, valid filename prefix, 3-key native-only scope, no deploy intent or symlink, plus Private ancestry. Seven adversarial unit tests in Public preflight.
+- Pipeline commit `0cde69d01e496594c630c646c7f22d41d800fbbb` inserted the same `base_jump_low_fps_smoke.gd` into approved full `build.yml` BEFORE Web export, Pages artifact and canonical browser. The native scene actually runs motor physics at 60Hz while sampling real production `_update_art` and Sprite3D only at sparse 5/10/20/60FPS; production PixelView and native test call the same guarded draw acknowledgment. Verifies 6 ordered original 80px poses, one true G+F jump/landing, fixed shadow, no extra strike and Idle12 restoration. This is REAL Godot source test but NOT an actual GPU draw; Chrome remains mandatory after a later approved deploy.
+- Public configuration push [46238282495](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46238282495) terminal SUCCESS: Public preflight SUCCESS, build Godot SKIPPED, Pages SKIPPED.
+
+## Real fail-before-deploy followed by success
+- QA request `7fec1b65afc9515bae3d0356497abc066deeb6db`, run [46238321277](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46238321277) terminal FAIL, because Private source accidentally lacked `acknowledge_base_jump_drawn` method referenced from native harness/PixelView. This was a true integration error, caught without expensive Pages. Corrected in Private `03f89029d823ecacff8b12cdb99b86750e9689ab`: restored method and 48 physics tick VISUAL-ONLY grounded recovery; no changes to world motor or authored sprite.
+- Second QA request `3860160ccc1044df410ca42d0536ec01c66f7aab`, run [46238439232](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46238439232) **terminal SUCCESS in 34 seconds**, start 07:32:06Z, finish 07:32:40Z. Every job step success: request gate, SHA pinned private checkout, Godot 4.7.2, strict import, native cadence, exact checksum/no-deploy guard.
+- Actual native trace: `BASE_JUMP_SPARSE_RATE_PASS` for fps=5,10,20,60, each `cels=[0, 1, 2, 3, 4, 5]`, `jump=1`, `land=1`, `max_altitude_m=1.09806847572327`; final `BASE_JUMP_LOW_FPS_NATIVE_PASS` and `NATIVE_LOW_FPS_PREDEPLOY_PASS: 03f89029...`.
+- No new approved sprite release, Web export or Pages deployment from the QA-only request. Existing canonical page still serves previous approved source. Follow-up: on NEXT new art release confirm full build native gate actually stops a failing source before export, then Pages+Chrome+owner-device receipt. Do not claim task-to-owner 50% target from this QA-only run.
+
+**Trạng thái: PARTIAL — native source+CI gate PASS, full owner-device turnaround reduction not yet measured.**
