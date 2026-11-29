@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "5878803a128519733116fe19d2a3cbadf640f30e",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Fix F+G Jump4: frames 1-2 remain physically grounded, real takeoff begins at frame 3 (index 2). Preserve original 80px artwork, jump impulse, gravity, combat and Animation Debug; deploy for owner visual review."
+}
