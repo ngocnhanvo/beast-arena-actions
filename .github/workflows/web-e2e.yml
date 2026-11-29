@@ -18,7 +18,8 @@ permissions:
 concurrency:
   # Never continue checking an older Pages PCK after a newer successful
   # pipeline replaces it. Superseded browser runs are cancelled, not PASS.
-  group: beast-arena-browser-e2e
+  # A config-only Godot workflow_run must not cancel the direct browser replay.
+  group: beast-arena-browser-e2e-${{ github.event_name == 'push' && 'direct-push' || 'upstream' }}
   cancel-in-progress: true
 
 jobs:
