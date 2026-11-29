@@ -105,7 +105,7 @@ for term in required:
     assert term in w, "Godot template cache contract lost: " + term
 print("GODOT_WEB_ONLY_CACHE_FALLBACK_CONTRACT_PASS")
 PY
-# Strict early Jump6 native QA must precede export/Pages; the QA-only
+# Strict early Jump4 (first four from archived Jump6) native QA must precede export/Pages; the QA-only
 # workflow must NOT carry actions:write, Pages, web export or any deploy.
 python3 - <<'PY'
 from pathlib import Path
@@ -113,7 +113,7 @@ w = Path(".github/workflows/build.yml").read_text()
 qa = Path(".github/workflows/native-sprite-low-fps-qa.yml").read_text()
 test_name = "run_native_sprite_rates.py --project game/experiments/physics_v2"
 runner = Path("ci/run_native_sprite_rates.py").read_text()
-gate = w.index("Gate sparse-render Jump6 at 5/10/20/60 FPS BEFORE Web export")
+gate = w.index("Gate sparse-render Jump4 (first four source poses) at 5/10/20/60 FPS BEFORE Web export")
 export = w.index("Export isolated Physics V2 Web preview")
 upload = w.index("Upload Web game as PUBLIC GitHub Pages artifact")
 assert 0 < gate < export < upload, "sparse 5-60 FPS native QA must block export/Pages"
