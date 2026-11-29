@@ -47,6 +47,7 @@ def main():
             state=check(page,"d.available && d.open && d.panel_visible && d.mode==='slow' && d.speed_percent===25 && d.physics_wall_hz===15 && d.time_scale===0.25",120000)
             assert state["source_sha"] == "bfc96f8811488647ea0aadee226e0c6f26b9abae", "Wrong source loaded on Pages"
             report["steps"].append("direct_query_opens_25pct_debug_on_correct_live_source")
+            page.screenshot(path=str(OUT/"direct-open-25pct.png"),full_page=True)
             guard=page.wait_for_function("() => window.__beastReleaseGuard?.status==='current' && window.__beastReleaseGuard?.release || false", timeout=30000).json_value()
             assert guard["source_sha"] == state["source_sha"]
             report["release"]=guard
