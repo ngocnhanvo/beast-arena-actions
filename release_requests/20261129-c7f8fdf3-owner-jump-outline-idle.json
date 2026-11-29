@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "c7f8fdf31b640cc53a26b0681e89cbcf26387312",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Match first four 80px Jump poses outline to approved Idle12 via shared in-game palette/contour softening. Preserve original source six-cel PNG, pose silhouette, ground anchors, 60Hz physics, attack logic and Animation Debug; deploy for owner visual review."
+}
