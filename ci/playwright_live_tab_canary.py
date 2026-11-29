@@ -162,10 +162,10 @@ def main():
                         page.wait_for_function(
                             "() => {const p=window.__beastCanonicalInputProof;"
                             "return p?.accepted_kick_count>0 && "
-                            "[0,1,2,3].every(i=>p.kick_drawn_frames.includes(i)) && "
-                            "[0,1,2,3].every(i=>p.kick_presented_frames.includes(i));}",
+                            "[0,1,2,3,4,5].every(i=>p.kick_drawn_frames.includes(i)) && "
+                            "[0,1,2,3,4,5].every(i=>p.kick_presented_frames.includes(i));}",
                             timeout=30000)
-                        report["steps"].append("real_G_all_4_cels_drawn")
+                        report["steps"].append("real_G_all_6_cels_drawn")
                         game_verified = True
                 if run_success and game_verified:
                     break

@@ -88,8 +88,8 @@ def main():
             report["start"] = start
             if start.get("kick_native_cell_height") != 80:
                 raise AssertionError("Kick must use native 80px frame height: " + str(start.get("kick_native_cell_height")))
-            if start.get("kick_native_frame_count") != 4:
-                raise AssertionError("Kick4 must have four 120x80 source frames: " + str(start.get("kick_native_frame_count")))
+            if start.get("kick_native_frame_count") != 6:
+                raise AssertionError("Kick6 must have six 120x80 source frames: " + str(start.get("kick_native_frame_count")))
             focus = page.evaluate("document.activeElement && document.activeElement.tagName")
             report["focus"] = focus
             if focus != "CANVAS":
@@ -104,11 +104,11 @@ def main():
                 + " && s.last_attack_id === 'front_kick'")
             report["attack"] = attack
             report["steps"].append("real_kick_accepted")
-            drawn = await_proof(page, "s.kick_drawn_frames.includes(0) && s.kick_drawn_frames.includes(1) && s.kick_drawn_frames.includes(2) && s.kick_drawn_frames.includes(3)")
-            if not all(i in drawn.get("kick_presented_frames", []) for i in (0, 1, 2, 3)):
-                raise AssertionError("Kick4 was drawn but not all four phases presented")
+            drawn = await_proof(page, "[0,1,2,3,4,5].every(i=>s.kick_drawn_frames.includes(i))")
+            if not all(i in drawn.get("kick_presented_frames", []) for i in (0, 1, 2, 3, 4, 5)):
+                raise AssertionError("Kick6 was drawn but not all six phases presented")
             report["drawn"] = drawn
-            report["steps"].append("four_right_leg_kick_cels_actually_drawn_by_PixelView")
+            report["steps"].append("six_right_leg_kick_cels_actually_drawn_by_PixelView")
             # One canonical owner-facing build must show the ACTUAL newly
             # integrated Idle/Walk/Punch pixels, not pass solely because the
             # old Kick4 input G still works. The previously approved compiled

@@ -223,11 +223,11 @@ def main():
                          + " && s.human_last_attack_id === 'front_kick'"
                          + " && s.base_kick_count >= 1"
                          + " && s.base_kick_rendered_frames.includes(0)"
-                         + " && s.base_kick_rendered_frames.includes(1)"
-                         + " && s.base_kick_drawn_frames.includes(1)",
+                         + " && [0,1,2,3,4,5].every(i=>s.base_kick_rendered_frames.includes(i))"
+                         + " && [0,1,2,3,4,5].every(i=>s.base_kick_drawn_frames.includes(i))",
                          timeout=12000)
             if kick.get("human_sprite_pixel_size") != 0.020 and kick.get("visual_contract_meters_per_art_pixel") != 0.020:
-                raise AssertionError("Kick2 changed character native source scale")
+                raise AssertionError("Kick6 changed character native source scale")
             report["evidence"]["real_kick"] = kick.get("human_last_attack_id")
             report["evidence"]["kick_instance"] = kick.get("human_attack_instance")
             report["evidence"]["kick_frames_rendered"] = kick.get("base_kick_rendered_frames")
@@ -240,7 +240,7 @@ def main():
             if report["js_errors"]:
                 raise AssertionError("Uncaught browser JavaScript errors")
             report["status"] = "PASS_BASE_IDLE_WALK_PUNCH_KICK_REAL_PIXELS"
-            print("BASE_KICK_2_CHROMIUM_PASS: actual G kick knee and extension drawn, "
+            print("BASE_KICK_6_CHROMIUM_PASS: actual G six complete kick phases drawn, "
                   "right/left F punch visible, Idle12/Walk4 preserved, "
                   "four Base fighters and 60Hz physical combat")
         except Exception as exc:
