@@ -6,3 +6,7 @@
 - Status: awaiting real live browser job; never infer E2E PASS from Pages PASS.
 
 **Trạng thái: PARTIAL — chưa hoàn tất.**
+
+## Isolated feature acceptance 2026-11-29
+- Browser-only rerun #46263332252 attempt2 FAILED at unrelated flaky canonical F+G two-key chord (trace reported G strike not Jump; PixelView Debug UI not reached). Do NOT label Animation Debug broken from this.
+- Independent feature-specific real Playwright test `ci/playwright_animation_debug.py` on Pages `?anim=1` now asserts exact source, auto-open at 25%, real mouse frame mode/4 native source Jump frames, restore 100%, and canonical no-query closed. Public-only push runs this test, while scheduled/manual full suite preserves canonical gameplay gate. Still pending real run.

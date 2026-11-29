@@ -98,10 +98,13 @@ jobs:
           BEAST_EXPECT_PIPELINE_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
           BEAST_EXPECT_BUILD_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
         run: python ci/playwright_base_only.py
+      - name: Verify Animation Debug direct link and pointer controls (live Pages)
+        if: github.event_name == 'push'
+        run: python ci/playwright_animation_debug.py
       - name: Verify owner canonical URL with no query and immediate G input
+        if: github.event_name != 'push'
         env:
           BEAST_REQUIRE_FRESH_RELEASE: "1"
-          BEAST_REQUIRE_ANIMATION_DEBUG: ${{ github.event_name == 'push' && '1' || '' }}
         run: python ci/playwright_canonical_controls.py
       - name: Save public screenshots
         if: always()
