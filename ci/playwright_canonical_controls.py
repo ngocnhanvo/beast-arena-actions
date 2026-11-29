@@ -109,6 +109,38 @@ def main():
                 raise AssertionError("Kick6 was drawn but not all six phases presented")
             report["drawn"] = drawn
             report["steps"].append("six_right_leg_kick_cels_actually_drawn_by_PixelView")
+            # Genuine overlapping F/G keys on the identical canonical page,
+            # after the G strike has recovered. Must be one real motor jump,
+            # six *drawn* native 80px Jump6 poses and zero stray punches/kicks.
+            if start.get("jump_native_frame_count") is not None:
+                if start.get("jump_native_frame_count") != 6 or start.get("jump_native_cell_height") != 80:
+                    raise AssertionError("Jump6 must have six native 80x80 cells")
+                page.wait_for_timeout(950)
+                before_jump = await_proof(page, "s.jump_events >= 0 && s.jump_drawn_frames")
+                start_jump = int(before_jump["jump_events"])
+                start_land = int(before_jump["landing_events"])
+                start_punches = int(before_jump["accepted_punch_count"])
+                start_kicks = int(before_jump["accepted_kick_count"])
+                page.keyboard.down("f")
+                page.keyboard.down("g")
+                page.keyboard.up("g")
+                page.keyboard.up("f")
+                jump = await_proof(page,
+                    "s.jump_events === " + str(start_jump+1)
+                    + " && s.landing_events > " + str(start_land)
+                    + " && [0,1,2,3,4,5].every(i=>s.jump_drawn_frames.includes(i))",
+                    18000)
+                if (jump["accepted_punch_count"] != start_punches
+                    or jump["accepted_kick_count"] != start_kicks
+                    or not all(i in jump.get("jump_rendered_frames", []) for i in range(6))):
+                    raise AssertionError("F+G jump lost poses or emitted an unrelated attack")
+                report["jump"] = {
+                    "rendered": jump["jump_rendered_frames"],
+                    "drawn": jump["jump_drawn_frames"],
+                    "events": jump["jump_events"],
+                    "landings": jump["landing_events"]}
+                report["steps"].append("real_FplusG_six_native_80px_jump_frames_actually_drawn_and_land")
+
             # One canonical owner-facing build must show the ACTUAL newly
             # integrated Idle/Walk/Punch pixels, not pass solely because the
             # old Kick4 input G still works. The previously approved compiled

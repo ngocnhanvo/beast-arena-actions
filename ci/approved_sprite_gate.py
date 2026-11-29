@@ -17,6 +17,7 @@ SLOTS = {
     "walk": ("BASE_WALK_ATLAS", "base_walk_4_approved"),
     "punch": ("BASE_PUNCH_ATLAS", "BASE_PUNCH_CLIP"),
     "kick": ("BASE_KICK_ATLAS", "BASE_KICK_CLIP"),
+    "jump": ("BASE_JUMP_ATLAS", "BASE_JUMP_CLIP"),
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -73,8 +74,14 @@ def run(game_root):
         line.split("#", 1)[0] for line in native_test.splitlines())
     source_without_comments = "\n".join(
         line.split("#", 1)[0] for line in character.splitlines())
+    # Older production Kick6 remains valid while the new approved Jump6
+    # builds; once either new source marker exists, Jump6 MUST be complete.
+    jump_markers = ("BASE_JUMP_ATLAS" in demo, "BASE_JUMP_CLIP" in character)
+    need(jump_markers[0] == jump_markers[1],
+         "jump: scene and character must both bind the native jump atlas")
+    active_slots = [slot for slot in SLOTS if slot != "jump" or jump_markers[0]]
     result = {}
-    for slot in SLOTS:
+    for slot in active_slots:
         clip = active_clip(slot, character)
         need(clip in clips, slot + ": runtime clip " + clip + " absent from scale contract")
         entry = clips[clip]
@@ -110,7 +117,7 @@ def run(game_root):
                  0 <= float(pt[1]) <= int(cell[1]),
                  slot + ": invalid grounded support at cel " + str(i))
             need(bool(kinds[i]), slot + ": foot-contact semantic missing at cel " + str(i))
-        if slot in ("kick", "punch"):
+        if slot in ("kick", "punch", "jump"):
             # The old Kick2-vs-Kick4 failure was a stale literal used in the
             # native sampling comparator; reject it in <0.2s, not after CI.
             keys = re.findall(r'&"(base_' + slot + r'_[A-Za-z0-9_]+)"',
@@ -129,6 +136,14 @@ def run(game_root):
     need(int(result["kick"]["frames"]) == 6,
          "current canonical 6-cel G test requires six actual authored Kick poses; "
          "update native+Chromium acceptance together for new frame counts")
+    if "jump" in result:
+        need(result["jump"]["cell_px"] == [80, 80] and
+             int(result["jump"]["frames"]) == 6,
+             "jump: F+G must have exactly six original 80x80 whole-body poses")
+        need("base_jump_6_owner_review" == result["jump"]["clip"],
+             "jump: runtime must use the owner's approved Jump6 clip")
+        need("jump_drawn_frames" in demo and "jump_events" in demo,
+             "jump: canonical actual draw + physical event probes missing")
     print("APPROVED_SPRITE_SOURCE_PREFLIGHT_PASS: " + ", ".join(
         "%s=%s/%scels" % (slot, item["clip"], item["frames"])
         for slot, item in result.items()))

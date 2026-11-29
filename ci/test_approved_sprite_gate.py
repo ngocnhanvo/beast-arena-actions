@@ -28,22 +28,22 @@ class ApprovedSpriteGateTests(unittest.TestCase):
         character = []
         native = []
         for slot, (constant, ident) in gate.SLOTS.items():
-            clip = ident if slot in ("idle", "walk") else "base_%s_%s_test" % (slot, 6 if slot == "kick" else 4)
-            if slot in ("punch", "kick"):
+            clip = ident if slot in ("idle", "walk") else ("base_jump_6_owner_review" if slot == "jump" else "base_%s_%s_test" % (slot, 6 if slot == "kick" else 4))
+            if slot in ("punch", "kick", "jump"):
                 character.append('const %s: StringName = &"%s"' % (ident, clip))
                 native.append('if actor.base_visual_contract_clip == &"%s":' % clip)
-            name = "base_%s_%s_80.png" % (slot, 6 if slot == "kick" else 4)
-            payload = self.png(720 if slot == "kick" else 320, 80)
+            name = "base_%s_%s_80.png" % (slot, 6 if slot in ("kick", "jump") else 4)
+            payload = self.png(720 if slot == "kick" else (480 if slot == "jump" else 320), 80)
             (art / name).write_bytes(payload)
             demo.append('const %s: Texture2D = preload("res://art/base/%s")'
                         % (constant, name))
             clips[clip] = {
                 "atlas": "res://art/base/" + name,
-                "grid": [6, 1] if slot == "kick" else [4, 1],
+                "grid": [6, 1] if slot in ("kick", "jump") else [4, 1],
                 "cell_px": [120, 80] if slot == "kick" else [80, 80],
                 "source_sha256": hashlib.sha256(payload).hexdigest(),
-                "foot_contact_px": [[52, 77]] * 6 if slot == "kick" else [[40, 76]] * 4,
-                "foot_contact_kind": ["grounded"] * (6 if slot == "kick" else 4),
+                "foot_contact_px": [[52, 77]] * 6 if slot == "kick" else [[40, 76]] * (6 if slot == "jump" else 4),
+                "foot_contact_kind": ["grounded"] * (6 if slot in ("jump", "kick") else 4),
             }
         self.cfg = {
             "schema_version": 1,
@@ -51,6 +51,7 @@ class ApprovedSpriteGateTests(unittest.TestCase):
                         "auto_scale_by_pose_height": False},
             "clips": clips
         }
+        demo.append('"jump_drawn_frames" in demo and "jump_events" in demo')
         self.write("scripts/demo.gd", "\n".join(demo))
         self.write("scripts/character.gd", "\n".join(character))
         self.write("tests/character_visual_contract_smoke.gd", "\n".join(native))
@@ -71,6 +72,26 @@ class ApprovedSpriteGateTests(unittest.TestCase):
     def test_positive(self):
         result = gate.run(self.root)
         self.assertEqual(result["kick"]["frames"], 6)
+        self.assertEqual(result["jump"]["frames"], 6)
+        self.assertEqual(result["jump"]["cell_px"], [80, 80])
+
+    def test_jump_asset_mutation_rejected_before_godot(self):
+        path = self.p / "art/base/base_jump_6_80.png"
+        path.write_bytes(self.png(480, 81))
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            gate.run(self.root)
+
+    def test_jump_unpaired_binding_rejected(self):
+        path = self.p / "scripts/demo.gd"
+        path.write_text(path.read_text().replace("BASE_JUMP_ATLAS", "NO_JUMP_ATLAS"))
+        with self.assertRaisesRegex(ValueError, "scene and character"):
+            gate.run(self.root)
+
+    def test_jump_missing_native_proof_rejected(self):
+        path = self.p / "tests/character_visual_contract_smoke.gd"
+        path.write_text(path.read_text().replace("&\"base_jump_6_owner_review\"", ""))
+        with self.assertRaisesRegex(ValueError, "native test not asserting"):
+            gate.run(self.root)
 
     def test_stale_kick2_literal_rejected_before_godot(self):
         path = self.p / "tests/character_visual_contract_smoke.gd"

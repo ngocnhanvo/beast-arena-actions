@@ -166,6 +166,23 @@ def main():
                             "[0,1,2,3,4,5].every(i=>p.kick_presented_frames.includes(i));}",
                             timeout=30000)
                         report["steps"].append("real_G_all_6_cels_drawn")
+                        new_proof = state(page)["proof"] or {}
+                        if new_proof.get("jump_native_frame_count") is not None:
+                            if new_proof.get("jump_native_frame_count") != 6 or new_proof.get("jump_native_cell_height") != 80:
+                                raise AssertionError("New owner Jump6 native dimensions invalid")
+                            page.wait_for_timeout(950)
+                            starting_jump_events = int(new_proof["jump_events"])
+                            page.keyboard.down("f")
+                            page.keyboard.down("g")
+                            page.keyboard.up("g")
+                            page.keyboard.up("f")
+                            page.wait_for_function(
+                                "() => {const p=window.__beastCanonicalInputProof;"
+                                "return p?.jump_events>" + str(starting_jump_events) + " && "
+                                "[0,1,2,3,4,5].every(i=>p.jump_drawn_frames.includes(i)) && "
+                                "[0,1,2,3,4,5].every(i=>p.jump_rendered_frames.includes(i));}",
+                                timeout=30000)
+                            report["steps"].append("preopened_tab_real_FG_jump6_all_frames_drawn")
                         game_verified = True
                 if run_success and game_verified:
                     break
