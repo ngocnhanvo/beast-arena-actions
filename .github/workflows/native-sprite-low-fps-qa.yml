@@ -1,0 +1,83 @@
+name: Beast Arena - Native Sprite Low-FPS QA (NO DEPLOY)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "qa_requests/*.json"
+
+permissions:
+  contents: read
+
+# Native-only QA never enters the approved Pages release concurrency group.
+concurrency:
+  group: beast-arena-native-sprite-qa-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  jump6-real-native-cadence:
+    name: Validate REAL Godot Jump6 at sparse 5-60 FPS
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout trusted PUBLIC QA source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require exactly one newly added native-only QA request
+        id: request
+        shell: bash
+        env:
+          BEAST_ARENA_READ_TOKEN: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA" | wc -w)" -eq 2
+          mapfile -t changed < <(git diff-tree --no-commit-id --name-status -r "$GITHUB_SHA")
+          if [[ "${#changed[@]}" -ne 1 || "${changed[0]}" != $'A\t'qa_requests/* ]]; then
+            echo "::error::Native QA must ADD exactly one qa_requests/*.json; never an art-release commit."
+            exit 1
+          fi
+          REQUEST="${changed[0]#*$'\t'}"
+          python3 ci/native_sprite_qa_gate.py --request "$REQUEST" --repo-root . \
+            --verify-private-main --github-output "$GITHUB_OUTPUT"
+      - name: Checkout exact PRIVATE game SHA for READ-ONLY native QA
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/beast-arena
+          ref: ${{ steps.request.outputs.sha }}
+          token: ${{ secrets.BEAST_ARENA_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+          path: game
+      - name: Pin Godot 4.7.2 stable (no Web export templates)
+        run: bash ci/setup_godot.sh
+      - name: Import real Physics V2 and reject GDScript compile errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path game/experiments/physics_v2 --import --quit 2>&1 | tee /tmp/jump6-native-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script' /tmp/jump6-native-import.log; then
+            echo "::error::Native Godot source failed strict script import"
+            exit 1
+          fi
+      - name: RUN 60Hz physics with 5/10/20/60 FPS sprite presentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f game/experiments/physics_v2/tests/base_jump_low_fps_smoke.gd
+          timeout 45s godot --headless --path game/experiments/physics_v2 \
+            --script res://tests/base_jump_low_fps_smoke.gd 2>&1 | tee /tmp/jump6-native-cadence.log
+          grep -q "BASE_JUMP_LOW_FPS_NATIVE_PASS" /tmp/jump6-native-cadence.log
+          for rate in 5 10 20 60; do
+            grep -q "BASE_JUMP_SPARSE_RATE_PASS: fps=$rate " /tmp/jump6-native-cadence.log
+          done
+      - name: Verify exact SHA and NO DEPLOY side effects
+        env:
+          EXPECTED_SHA: ${{ steps.request.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "NATIVE_LOW_FPS_PREDEPLOY_PASS: $EXPECTED_SHA"
+          echo "No Web export, no Pages artifact, no deployment, no change to live game."
