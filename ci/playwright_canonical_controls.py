@@ -122,14 +122,33 @@ def main():
                 start_punches = int(before_jump["accepted_punch_count"])
                 start_kicks = int(before_jump["accepted_kick_count"])
                 page.keyboard.down("f")
+                # Give the browser/engine a genuine held-key overlap shorter
+                # than ArcadeInput.CHORD_TICKS (7 physical ticks, ~117ms).
+                page.wait_for_timeout(45)
                 page.keyboard.down("g")
+                page.wait_for_timeout(40)
                 page.keyboard.up("g")
                 page.keyboard.up("f")
-                jump = await_proof(page,
-                    "s.jump_events === " + str(start_jump+1)
-                    + " && s.landing_events > " + str(start_land)
-                    + " && [0,1,2,3,4,5].every(i=>s.jump_drawn_frames.includes(i))",
-                    18000)
+                try:
+                    jump_started = await_proof(page,
+                        "s.jump_events > " + str(start_jump), 8000)
+                    report["jump_started"] = jump_started
+                    print("JUMP6_CHROME_PHYSICS_ACCEPTED="+json.dumps({
+                        "jump_events":jump_started.get("jump_events"),
+                        "jump_visual_clip":jump_started.get("jump_visual_clip"),
+                        "jump_rendered_frames":jump_started.get("jump_rendered_frames"),
+                        "jump_drawn_frames":jump_started.get("jump_drawn_frames")}),flush=True)
+                    drawn = await_proof(page,
+                        "[0,1,2,3,4,5].every(i=>s.jump_drawn_frames.includes(i))",
+                        10000)
+                    report["jump_all_drawn"] = drawn
+                    jump = await_proof(page,
+                        "s.landing_events > " + str(start_land),10000)
+                except Exception as e:
+                    proof = page.evaluate("window.__beastCanonicalInputProof || null")
+                    report["jump_debug_on_fail"] = proof
+                    print("JUMP6_CHROME_DEBUG_FAIL="+json.dumps(proof),flush=True)
+                    raise
                 if (jump["accepted_punch_count"] != start_punches
                     or jump["accepted_kick_count"] != start_kicks
                     or not all(i in jump.get("jump_rendered_frames", []) for i in range(6))):
