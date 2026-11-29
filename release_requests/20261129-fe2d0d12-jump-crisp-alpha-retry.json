@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "fe2d0d12b8c372d016090137d96c2c330cedcfb9",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Fix blurry Jump4 by retaining source alpha on all outline pixels. Keep approved outline RGB, brightened skin and 80px poses, physics, F6 and unchanged original atlas. New source adds individual strict alpha/outline/skin pixel tests; deploy for owner art review."
+}
