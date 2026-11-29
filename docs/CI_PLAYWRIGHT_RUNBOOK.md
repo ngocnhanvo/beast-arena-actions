@@ -1178,3 +1178,8 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 ## 2026-11-29 — RGBA strict gate caught Kick6 indexed asset
 - Release SHA `34d293cf` child `46231233435` FAIL preflight: indexed PNG color type 3 forbidden; failed parent `46231222451` as intended. Corrected Private `f59f331da63976b33bd9af367eeb16e7d9fc7a15` is same decoded sprite pixels with native RGBA type 6 and fresh approved hash.
 - Public gate also needed 6-frame kick count; update preflight+unit fixture while preserving all invariant checks, then send new one-file release request. Do not retry old SHA or mistake old CI push for valid Kick6 deployment.
+
+## 2026-11-29 — Successful owner-approved Kick6 80px release
+- Final **deployed exact Private source SHA**: `b5e97f707ba37bdc02c22f091d3b9090dd08058a` with new six-frame sprite, old Kick2/Kick4 removed, idle/walk/punch and combat unaffected. Public exact release commit `bf961c482e96569cc83eaa44d57788703b9604f7`.
+- Child `46232069590`: terminal SUCCESS native, Web export, GitHub Pages, real canonical Playwright `G` + all Base clips drawn. Parent `46232054973`: terminal SUCCESS, preopened-tab canary 69.02s. Native/Pages/Chromium proof PASS; owner own device visual acceptance remains pending.
+- Private doc-only HEAD advanced to `9d337086509202e54e9568bbd7aa14670ebed143`; don't let this change pinned release SHA or trigger an unnecessary rebuild of identical art. Checkpoint 00000026.
