@@ -23,7 +23,7 @@ required = [
     'id: source-ref', 'ref: ${{ steps.source-ref.outputs.ref }}',
     'pipeline/ci/latest_approved_source.py --repo-root pipeline --verify-private-main', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
     'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]',
-    'group: beast-arena-public-ci',
+    "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}",
     'cancel-in-progress: false',
     'timeout-minutes: 35',
 ]
