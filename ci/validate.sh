@@ -23,7 +23,7 @@ required = [
     'id: source-ref', 'ref: ${{ steps.source-ref.outputs.ref }}',
     'pipeline/ci/latest_approved_source.py --repo-root pipeline --verify-private-main', 'echo "ref=$REF" >> "$GITHUB_OUTPUT"',
     'if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$SPRITE_RELEASE" == "true" ]]',
-    "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}",
+    "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || github.event_name == 'push' && 'beast-arena-public-config-qa' || 'beast-arena-public-ci' }}",
     'cancel-in-progress: false',
     'timeout-minutes: 35',
 ]
@@ -41,16 +41,21 @@ w = Path(".github/workflows/build.yml").read_text()
 block = re.search(r"      - name: Upload Web game as PUBLIC GitHub Pages artifact.*?(?=      - name: Upload to PRIVATE repo release)", w, re.S)
 assert block is not None, "missing controlled Pages upload step"
 upload = block.group(0)
-required = "if: steps.change-gate.outputs.skip_build != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true))"
-assert required in upload, "Pages upload must require authorized push or explicit manual consent"
+required = "if: steps.change-gate.outputs.skip_build != 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true"
+assert required in upload, "Pages upload must require explicit manual consent"
 assert "github.event_name == 'schedule'" not in upload.split("if: ", 1)[1].split("\n", 1)[0], "schedule must not deploy Pages"
 assert "vars.AUTO_DEPLOY_PAGES" not in upload.split("if: ", 1)[1].split("\n", 1)[0], "manual false must not be overridden by repo variable"
 assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$CACHE_HIT" == "true" ]]' in w
 assert "PAGES_CACHE_HIT" not in w
+# A CI / Playwright tooling push must neither rebuild nor deploy game.
+assert "    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'" in w, "public config push must not build game"
+assert "github.event_name == 'push' && 'beast-arena-public-config-qa'" in w, "config push must not block release queue"
+assert "(github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true))" not in upload, "config push must not deploy Pages"
+print("PUBLIC_CONFIG_PUSH_PREFLIGHT_ONLY_PASS")
 print("SCHEDULED_PRIVATE_MAIN_NONDEPLOY_CONTRACT_PASS")
 # Hourly QA is a native test lane, not an export or Private release lane.
 # Its own concurrency group prevents schedule runs delaying approved sprites.
-assert "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}" in w, "scheduled QA must not share sprite release queue"
+assert "group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || github.event_name == 'push' && 'beast-arena-public-config-qa' || 'beast-arena-public-ci' }}" in w, "scheduled QA must not share sprite release queue"
 def condition_for_step(name):
     matches = list(re.finditer(r"^      - name: " + re.escape(name) + r"\n(?P<body>.*?)(?=^      - name:|^  deploy-pages:|\Z)", w, re.M | re.S))
     assert len(matches) == 1, "missing or ambiguous protected step: " + name

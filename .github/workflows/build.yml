@@ -39,7 +39,7 @@ permissions:
 # A running scheduled QA may execute concurrently with an approved release,
 # but never races it for Pages deployment; GitHub can coalesce PENDING runs.
 concurrency:
-  group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || 'beast-arena-public-ci' }}
+  group: ${{ github.event_name == 'schedule' && 'beast-arena-hourly-native-qa' || github.event_name == 'push' && 'beast-arena-public-config-qa' || 'beast-arena-public-ci' }}
   cancel-in-progress: false
 
 jobs:
@@ -81,8 +81,8 @@ jobs:
       pages_artifact_ready: ${{ steps.upload_pages.outcome }}
       source_sha: ${{ steps.source-sha.outputs.sha }}
       fastlane: ${{ steps.lane.outputs.fastlane }}
-    # Parallel preflight; Pages still depends on both jobs.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push'
+    # Public config pushes validate only in preflight. No game export or Pages.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -419,10 +419,9 @@ jobs:
           zip -qr "$GITHUB_WORKSPACE/beast-arena-windows.zip" windows
       - name: Upload Web game as PUBLIC GitHub Pages artifact (explicit opt-in)
         id: upload_pages
-        # Only Public CI pushes (pinned approved release) or explicit manual
-        # deploy_pages=true may publish; hourly scheduled QA NEVER publishes
-        # Private main, even when AUTO_DEPLOY_PAGES variable is configured.
-        if: steps.change-gate.outputs.skip_build != 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true))
+        # Only explicit manual deploy_pages=true may publish. Neither config
+        # pushes nor hourly native QA may change canonical Pages.
+        if: steps.change-gate.outputs.skip_build != 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true
         uses: actions/upload-pages-artifact@v4
         with:
           path: game/build/web
@@ -573,21 +572,21 @@ jobs:
         with:
           path: .ci-pages-success.txt
           key: beast-arena-pages-success-${{ needs.build.outputs.source_sha }}
-      # Approved sprite pushes run real no-query browser QA in this SAME Pages runner.
+      # Only approved sprite dispatches test the canonical browser after Pages.
       # The independent E2E workflow is retained for scheduled/manual full suites.
       - name: Checkout matching owner-path assertions
-        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
+        if: github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && needs.build.outputs.fastlane == 'true' && success()
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
       - name: Setup Python for fast owner-path proof
-        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
+        if: github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && needs.build.outputs.fastlane == 'true' && success()
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install browser harness (reuse runner Chrome when present)
-        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
+        if: github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && needs.build.outputs.fastlane == 'true' && success()
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check "playwright==1.56.0" "Pillow==11.3.0"
@@ -599,14 +598,14 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
       - name: Verify real canonical G and ALL 4 rendered frames
-        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true' && success()
+        if: github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && needs.build.outputs.fastlane == 'true' && success()
         env:
           BEAST_EXPECT_SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
           BEAST_EXPECT_PIPELINE_SHA: ${{ github.sha }}
           BEAST_REQUIRE_FRESH_RELEASE: "1"
         run: python ci/playwright_canonical_controls.py
       - name: Upload fastlane canonical browser report
-        if: always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sprite_release == true)) && needs.build.outputs.fastlane == 'true'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.sprite_release == true && needs.build.outputs.fastlane == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: beast-arena-fastlane-browser-proof
