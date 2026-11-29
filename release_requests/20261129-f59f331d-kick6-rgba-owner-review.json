@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "f59f331da63976b33bd9af367eeb16e7d9fc7a15",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner approved six-frame Kick6, remove all old kick animations, deploy pixel-identical native RGBA 80px sprite and verify in canonical game."
+}
