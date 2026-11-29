@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "cbf04816f736d2f349e1a2c5166df3ac83f7be5d",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner approved six native 80px jump sprites for F+G; publish latest source fixing skipped first Jump6 pose in slow browser render, preserve physics and all old accepted clips."
+}
