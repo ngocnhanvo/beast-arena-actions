@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "5878803a128519733116fe19d2a3cbadf640f30e",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner approved original Base Jump6 art, only first four poses in use; explicitly requests FIX so source frame2 (index1) stays physically grounded while crouching, real F+G physical impulse begins source frame3 (index2), preserving source PNG pixels, gravity, jump height, combat, Debug panel, and 60Hz authoritative world. Release for personal in-game visual inspection."
+}
