@@ -11,7 +11,7 @@ import run_native_sprite_rates as qa
 
 def trace(rate):
     return (f"BASE_JUMP_SPARSE_RATE_PASS: fps={rate} "
-            "cels=[0, 1, 2, 3, 4, 5] jump=1 land=1 max_altitude_m=1.09806847572327\n"
+            "cels=[0, 1, 2, 3] jump=1 land=1 max_altitude_m=1.09806847572327\n"
             f"BASE_JUMP_SINGLE_RATE_NATIVE_PASS: fps={rate} physics_hz=60\n")
 
 
@@ -32,7 +32,7 @@ class ParallelNativeTests(unittest.TestCase):
             qa.validate_result(self.result(trace(5) + "SCRIPT ERROR: invalid call\n"), (5,), True)
 
     def test_missing_or_wrong_or_duplicate_or_corrupted_rate_is_rejected(self):
-        for output in ("", trace(10), trace(5) + trace(5), trace(5).replace("4, 5]", "4]"),
+        for output in ("", trace(10), trace(5) + trace(5), trace(5).replace("2, 3]", "2, 3, 4, 5]"),
                        trace(5).replace("jump=1", "jump=2"), trace(5).replace("land=1", "land=0")):
             with self.assertRaises(ValueError):
                 qa.validate_result(self.result(output), (5,), True)

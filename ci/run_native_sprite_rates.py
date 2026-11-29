@@ -20,7 +20,7 @@ SCRIPT = "res://tests/base_jump_low_fps_smoke.gd"
 FINAL = "BASE_JUMP_LOW_FPS_NATIVE_PASS"
 TRACE = re.compile(
     r"^BASE_JUMP_SPARSE_RATE_PASS: fps=(5|10|20|60) "
-    r"cels=\[0, 1, 2, 3, 4, 5\] jump=1 land=1 max_altitude_m=([0-9.eE+-]+)$",
+    r"cels=\[0, 1, 2, 3\] jump=1 land=1 max_altitude_m=([0-9.eE+-]+)$",
     re.M)
 
 
@@ -110,10 +110,10 @@ def main():
                     "physics_hz": 60, "rates": list(RATES),
                     "scope": "native_test_only_not_task_to_owner_device"}), flush=True)
             for rate in RATES:
-                print(f"BASE_JUMP_SPARSE_RATE_PASS: fps={rate} cels=[0, 1, 2, 3, 4, 5] "
+                print(f"BASE_JUMP_SPARSE_RATE_PASS: fps={rate} cels=[0, 1, 2, 3] "
                       f"jump=1 land=1 max_altitude_m={results[rate]}", flush=True)
             print(FINAL + ": 4/4 independent Godot worlds, physics_hz=60, "
-                  "ordered six poses, ground shadow, no phantom attacks, Idle12 restored", flush=True)
+                  "only first four original poses, ground shadow, no phantom attacks, Idle12 restored", flush=True)
             print(f"NATIVE_RATE_PARALLEL_SECONDS={parallel_seconds:.3f}", flush=True)
     except (ValueError, OSError) as error:
         parser.exit(2, "NATIVE_RATE_QA_FAIL: " + str(error) + "\n")

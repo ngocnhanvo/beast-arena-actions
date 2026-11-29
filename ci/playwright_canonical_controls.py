@@ -111,10 +111,12 @@ def main():
             report["steps"].append("six_right_leg_kick_cels_actually_drawn_by_PixelView")
             # Genuine overlapping F/G keys on the identical canonical page,
             # after the G strike has recovered. Must be one real motor jump,
-            # six *drawn* native 80px Jump6 poses and zero stray punches/kicks.
+            # only the FIRST FOUR drawn native 80px poses; no stray attacks.
             if start.get("jump_native_frame_count") is not None:
-                if start.get("jump_native_frame_count") != 6 or start.get("jump_native_cell_height") != 80:
-                    raise AssertionError("Jump6 must have six native 80x80 cells")
+                if (start.get("jump_native_frame_count") != 6
+                    or start.get("jump_native_cell_height") != 80
+                    or start.get("jump_playback_frame_count") != 4):
+                    raise AssertionError("Jump must preserve 6-cell source but play only first 4 native 80px poses")
                 page.wait_for_timeout(950)
                 before_jump = await_proof(page, "s.jump_events >= 0 && s.jump_drawn_frames")
                 start_jump = int(before_jump["jump_events"])
@@ -134,13 +136,13 @@ def main():
                     jump_started = await_proof(page,
                         "s.jump_events > " + str(start_jump), 8000)
                     report["jump_started"] = jump_started
-                    print("JUMP6_CHROME_PHYSICS_ACCEPTED="+json.dumps({
+                    print("JUMP4_CHROME_PHYSICS_ACCEPTED="+json.dumps({
                         "jump_events":jump_started.get("jump_events"),
                         "jump_visual_clip":jump_started.get("jump_visual_clip"),
                         "jump_rendered_frames":jump_started.get("jump_rendered_frames"),
                         "jump_drawn_frames":jump_started.get("jump_drawn_frames")}),flush=True)
                     drawn = await_proof(page,
-                        "[0,1,2,3,4,5].every(i=>s.jump_drawn_frames.includes(i))",
+                        "[0,1,2,3].every(i=>s.jump_drawn_frames.includes(i)) && s.jump_drawn_frames.every(i=>i>=0&&i<4)",
                         10000)
                     report["jump_all_drawn"] = drawn
                     jump = await_proof(page,
@@ -148,18 +150,19 @@ def main():
                 except Exception as e:
                     proof = page.evaluate("window.__beastCanonicalInputProof || null")
                     report["jump_debug_on_fail"] = proof
-                    print("JUMP6_CHROME_DEBUG_FAIL="+json.dumps(proof),flush=True)
+                    print("JUMP4_CHROME_DEBUG_FAIL="+json.dumps(proof),flush=True)
                     raise
                 if (jump["accepted_punch_count"] != start_punches
                     or jump["accepted_kick_count"] != start_kicks
-                    or not all(i in jump.get("jump_rendered_frames", []) for i in range(6))):
+                    or jump.get("jump_rendered_frames") != [0,1,2,3]
+                    or jump.get("jump_drawn_frames") != [0,1,2,3]):
                     raise AssertionError("F+G jump lost poses or emitted an unrelated attack")
                 report["jump"] = {
                     "rendered": jump["jump_rendered_frames"],
                     "drawn": jump["jump_drawn_frames"],
                     "events": jump["jump_events"],
                     "landings": jump["landing_events"]}
-                report["steps"].append("real_FplusG_six_native_80px_jump_frames_actually_drawn_and_land")
+                report["steps"].append("real_FplusG_first_four_original_80px_jump_frames_drawn_no_4_5_and_land")
 
             # One canonical owner-facing build must show the ACTUAL newly
             # integrated Idle/Walk/Punch pixels, not pass solely because the

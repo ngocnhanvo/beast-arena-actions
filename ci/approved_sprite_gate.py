@@ -141,9 +141,20 @@ def run(game_root):
              int(result["jump"]["frames"]) == 6,
              "jump: F+G must have exactly six original 80x80 whole-body poses")
         need("base_jump_6_owner_review" == result["jump"]["clip"],
-             "jump: runtime must use the owner's approved Jump6 clip")
-        need("jump_drawn_frames" in demo and "jump_events" in demo,
-             "jump: canonical actual draw + physical event probes missing")
+             "jump: runtime must preserve the owner's original six-pose source")
+        active = clips[result["jump"]["clip"]].get("playback_frame_indices")
+        need(active == [0, 1, 2, 3],
+             "jump: owner selected ONLY original poses 0..3, never 4 or 5")
+        for constant, value in (("BASE_JUMP_SOURCE_FRAMES", 6),
+                                ("BASE_JUMP_FRAMES", 4)):
+            marker = re.search(r"const\s+" + constant +
+                               r"\s*:\s*int\s*=\s*(\d+)", character)
+            need(marker is not None and int(marker.group(1)) == value,
+                 "jump: runtime " + constant + " must be " + str(value))
+        need("jump_drawn_frames" in demo and "jump_events" in demo
+             and '"jump_playback_frame_count"' in demo,
+             "jump: canonical actual draw/4-frame playback/physical probes missing")
+        result["jump"]["playback_frames"] = 4
     print("APPROVED_SPRITE_SOURCE_PREFLIGHT_PASS: " + ", ".join(
         "%s=%s/%scels" % (slot, item["clip"], item["frames"])
         for slot, item in result.items()))

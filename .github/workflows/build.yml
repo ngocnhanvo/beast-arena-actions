@@ -303,8 +303,8 @@ jobs:
         run: timeout 45s godot --headless --path game/experiments/physics_v2 --script res://tests/character_visual_contract_smoke.gd
       # Mandatory native pre-deploy regression: renderer may run at 5 FPS
       # while real gameplay physics stays 60Hz. Never wait for Pages to spot
-      # missing first/last Jump6 poses or an unintended F/G strike.
-      - name: Gate sparse-render Jump6 at 5/10/20/60 FPS BEFORE Web export
+      # missing first/fourth active jump poses or an unintended F/G strike.
+      - name: Gate sparse-render Jump4 (first four source poses) at 5/10/20/60 FPS BEFORE Web export
         if: steps.change-gate.outputs.skip_build != 'true'
         shell: bash
         run: |

@@ -32,6 +32,11 @@ class ApprovedSpriteGateTests(unittest.TestCase):
             if slot in ("punch", "kick", "jump"):
                 character.append('const %s: StringName = &"%s"' % (ident, clip))
                 native.append('if actor.base_visual_contract_clip == &"%s":' % clip)
+                if slot == "jump":
+                    character.extend([
+                        "const BASE_JUMP_SOURCE_FRAMES: int = 6",
+                        "const BASE_JUMP_FRAMES: int = 4",
+                    ])
             name = "base_%s_%s_80.png" % (slot, 6 if slot in ("kick", "jump") else 4)
             payload = self.png(720 if slot == "kick" else (480 if slot == "jump" else 320), 80)
             (art / name).write_bytes(payload)
@@ -45,13 +50,15 @@ class ApprovedSpriteGateTests(unittest.TestCase):
                 "foot_contact_px": [[52, 77]] * 6 if slot == "kick" else [[40, 76]] * (6 if slot == "jump" else 4),
                 "foot_contact_kind": ["grounded"] * (6 if slot in ("jump", "kick") else 4),
             }
+            if slot == "jump":
+                clips[clip]["playback_frame_indices"] = [0, 1, 2, 3]
         self.cfg = {
             "schema_version": 1,
             "runtime": {"auto_fit_to_silhouette": False,
                         "auto_scale_by_pose_height": False},
             "clips": clips
         }
-        demo.append('"jump_drawn_frames" in demo and "jump_events" in demo')
+        demo.append('"jump_drawn_frames" in demo and "jump_events" in demo and "jump_playback_frame_count" in demo')
         self.write("scripts/demo.gd", "\n".join(demo))
         self.write("scripts/character.gd", "\n".join(character))
         self.write("tests/character_visual_contract_smoke.gd", "\n".join(native))
@@ -73,7 +80,20 @@ class ApprovedSpriteGateTests(unittest.TestCase):
         result = gate.run(self.root)
         self.assertEqual(result["kick"]["frames"], 6)
         self.assertEqual(result["jump"]["frames"], 6)
+        self.assertEqual(result["jump"]["playback_frames"], 4)
         self.assertEqual(result["jump"]["cell_px"], [80, 80])
+
+    def test_jump_fifth_sixth_pose_forbidden(self):
+        self.cfg["clips"]["base_jump_6_owner_review"]["playback_frame_indices"] = [0, 1, 2, 3, 4, 5]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "ONLY original poses"):
+            gate.run(self.root)
+
+    def test_jump_runtime_playback_count_rejected(self):
+        path = self.p / "scripts/character.gd"
+        path.write_text(path.read_text().replace("BASE_JUMP_FRAMES: int = 4", "BASE_JUMP_FRAMES: int = 6"))
+        with self.assertRaisesRegex(ValueError, "BASE_JUMP_FRAMES must be 4"):
+            gate.run(self.root)
 
     def test_jump_asset_mutation_rejected_before_godot(self):
         path = self.p / "art/base/base_jump_6_80.png"
