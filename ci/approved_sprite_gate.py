@@ -126,8 +126,8 @@ def run(game_root):
                         "cell_px": cell, "sha256": actual_sha}
     need(int(result["kick"]["cell_px"][1]) == 80,
          "canonical user G test requires an 80-pixel native Kick cell")
-    need(int(result["kick"]["frames"]) == 4,
-         "current canonical 4-cel G test requires four actual authored Kick poses; "
+    need(int(result["kick"]["frames"]) == 6,
+         "current canonical 6-cel G test requires six actual authored Kick poses; "
          "update native+Chromium acceptance together for new frame counts")
     print("APPROVED_SPRITE_SOURCE_PREFLIGHT_PASS: " + ", ".join(
         "%s=%s/%scels" % (slot, item["clip"], item["frames"])

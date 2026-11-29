@@ -1174,3 +1174,7 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 - Public canonical no-query browser and preopened-tab canary must prove all **six** actual PixelView drawn AND presented G kick cels, alongside original Idle12, Walk4, Punch4, and exact PCK/SHA. No silent old Kick4 fallback. Playwright base-only test now verifies six phases.
 - First public CI push after test change may still compile latest previously approved Private 41fd9dfa; never mistake this for new 34d293cf integration. Release only by one-file Public approval request after tests are committed, then inspect terminal parent/child native+Pages+Chromium linked SHA and device receipt.
 - Source owner approval means permission to place new art into game, but does not prove browser aesthetic parity. Keep legacy historical docs in Git, remove only obsolete active source files.
+
+## 2026-11-29 — RGBA strict gate caught Kick6 indexed asset
+- Release SHA `34d293cf` child `46231233435` FAIL preflight: indexed PNG color type 3 forbidden; failed parent `46231222451` as intended. Corrected Private `f59f331da63976b33bd9af367eeb16e7d9fc7a15` is same decoded sprite pixels with native RGBA type 6 and fresh approved hash.
+- Public gate also needed 6-frame kick count; update preflight+unit fixture while preserving all invariant checks, then send new one-file release request. Do not retry old SHA or mistake old CI push for valid Kick6 deployment.

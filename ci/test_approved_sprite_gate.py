@@ -28,21 +28,22 @@ class ApprovedSpriteGateTests(unittest.TestCase):
         character = []
         native = []
         for slot, (constant, ident) in gate.SLOTS.items():
-            clip = ident if slot in ("idle", "walk") else "base_%s_4_test" % slot
+            clip = ident if slot in ("idle", "walk") else "base_%s_%s_test" % (slot, 6 if slot == "kick" else 4)
             if slot in ("punch", "kick"):
                 character.append('const %s: StringName = &"%s"' % (ident, clip))
                 native.append('if actor.base_visual_contract_clip == &"%s":' % clip)
-            name = "base_%s_4_80.png" % slot
-            payload = self.png(320, 80)
+            name = "base_%s_%s_80.png" % (slot, 6 if slot == "kick" else 4)
+            payload = self.png(720 if slot == "kick" else 320, 80)
             (art / name).write_bytes(payload)
             demo.append('const %s: Texture2D = preload("res://art/base/%s")'
                         % (constant, name))
             clips[clip] = {
                 "atlas": "res://art/base/" + name,
-                "grid": [4, 1], "cell_px": [80, 80],
+                "grid": [6, 1] if slot == "kick" else [4, 1],
+                "cell_px": [120, 80] if slot == "kick" else [80, 80],
                 "source_sha256": hashlib.sha256(payload).hexdigest(),
-                "foot_contact_px": [[40, 76]] * 4,
-                "foot_contact_kind": ["grounded"] * 4,
+                "foot_contact_px": [[52, 77]] * 6 if slot == "kick" else [[40, 76]] * 4,
+                "foot_contact_kind": ["grounded"] * (6 if slot == "kick" else 4),
             }
         self.cfg = {
             "schema_version": 1,
@@ -69,7 +70,7 @@ class ApprovedSpriteGateTests(unittest.TestCase):
 
     def test_positive(self):
         result = gate.run(self.root)
-        self.assertEqual(result["kick"]["frames"], 4)
+        self.assertEqual(result["kick"]["frames"], 6)
 
     def test_stale_kick2_literal_rejected_before_godot(self):
         path = self.p / "tests/character_visual_contract_smoke.gd"
@@ -79,8 +80,8 @@ class ApprovedSpriteGateTests(unittest.TestCase):
             gate.run(self.root)
 
     def test_edited_png_without_updated_approval_rejected(self):
-        png = self.p / "art/base/base_kick_4_80.png"
-        png.write_bytes(self.png(320, 81))
+        png = self.p / "art/base/base_kick_6_80.png"
+        png.write_bytes(self.png(720, 81))
         with self.assertRaisesRegex(ValueError, "dimensions"):
             gate.run(self.root)
 
@@ -91,7 +92,7 @@ class ApprovedSpriteGateTests(unittest.TestCase):
             gate.run(self.root)
 
     def test_invalid_support_rejected(self):
-        self.cfg["clips"]["base_kick_4_test"]["foot_contact_px"].pop()
+        self.cfg["clips"]["base_kick_6_test"]["foot_contact_px"].pop()
         self.save()
         with self.assertRaisesRegex(ValueError, "one grounded support"):
             gate.run(self.root)
