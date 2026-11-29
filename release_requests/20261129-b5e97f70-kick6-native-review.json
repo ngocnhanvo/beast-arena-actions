@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "b5e97f707ba37bdc02c22f091d3b9090dd08058a",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Deploy owner-approved six-frame Kick6 at 80px, replacing old Kick2/Kick4 with preserved Idle/Walk anatomy diagnostics."
+}
