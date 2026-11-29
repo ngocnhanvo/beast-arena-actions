@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "0101731d11ffc799ec7226396fab0dc9c707c87b",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Remove Jump-only 0.925 outer alpha reduction, restoring original crisp opacity while preserving previously approved Jump4 outline RGB, Idle-matched skin tone, frames, contact, timing and gameplay. Deploy for owner visual review."
+}
