@@ -233,6 +233,8 @@ def main():
                 page.screenshot(path=str(OUT / "after-all-base-clips.png"), full_page=True)
             # New opt-in local review tools. Legacy approved packages without
             # this feature remain valid; this release must report availability.
+            if os.environ.get("BEAST_REQUIRE_ANIMATION_DEBUG") == "1" and start.get("animation_debug_available") is not True:
+                raise AssertionError("Animation Debug not available on actual current live game")
             if start.get("animation_debug_available") is True:
                 def debug_wait(predicate, timeout=10000):
                     return page.wait_for_function(
@@ -243,8 +245,14 @@ def main():
                     x, y = d["buttons"][name]
                     w, h = d["viewport_size"]
                     bounds = canvas.bounding_box()
-                    page.mouse.click(bounds["x"] + x * bounds["width"]/w,
-                                     bounds["y"] + y * bounds["height"]/h)
+                    # Godot's 960x540 viewport is letterboxed inside the
+                    # browser's 1200x800 canvas. The former Y=34 click was
+                    # inside the black band; the button center is Y~=91.
+                    scale = min(bounds["width"] / w, bounds["height"] / h)
+                    padding_x = (bounds["width"] - w * scale) / 2
+                    padding_y = (bounds["height"] - h * scale) / 2
+                    page.mouse.click(bounds["x"] + padding_x + x * scale,
+                                     bounds["y"] + padding_y + y * scale)
                 debug_wait("!d.open && d.time_scale===1")
                 click_debug("toggle")
                 debug_wait("d.open && d.panel_visible && d.speed_percent===25 && d.physics_wall_hz===15 && d.time_scale===0.25 && !d.game_paused")
