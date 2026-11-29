@@ -86,7 +86,7 @@ class ApprovedSpriteGateTests(unittest.TestCase):
             gate.run(self.root)
 
     def test_changed_pixels_or_binary_rejected(self):
-        png = self.p / "art/base/base_kick_4_80.png"
+        png = self.p / "art/base/base_kick_6_80.png"
         png.write_bytes(png.read_bytes() + b"new-art-content")
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             gate.run(self.root)
