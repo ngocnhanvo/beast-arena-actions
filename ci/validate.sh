@@ -8,6 +8,7 @@ bash -n ci/validate.sh ci/setup_godot.sh ci/install_templates.sh
 python3 -m unittest discover -s ci -p 'test_version_web_export.py' -v
 python3 -m unittest discover -s ci -p 'test_approved_sprite_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_native_sprite_qa_gate.py' -v
+python3 -m unittest discover -s ci -p 'test_run_native_sprite_rates.py' -v
 python3 -m unittest discover -s ci -p 'test_release_request_gate.py' -v
 python3 -m unittest discover -s ci -p 'test_latest_approved_source.py' -v
 python3 -m unittest discover -s ci -p 'test_dispatch_approved_sprite.py' -v
@@ -110,18 +111,21 @@ python3 - <<'PY'
 from pathlib import Path
 w = Path(".github/workflows/build.yml").read_text()
 qa = Path(".github/workflows/native-sprite-low-fps-qa.yml").read_text()
-test_name = "res://tests/base_jump_low_fps_smoke.gd"
+test_name = "run_native_sprite_rates.py --project game/experiments/physics_v2"
+runner = Path("ci/run_native_sprite_rates.py").read_text()
 gate = w.index("Gate sparse-render Jump6 at 5/10/20/60 FPS BEFORE Web export")
 export = w.index("Export isolated Physics V2 Web preview")
 upload = w.index("Upload Web game as PUBLIC GitHub Pages artifact")
 assert 0 < gate < export < upload, "sparse 5-60 FPS native QA must block export/Pages"
 assert test_name in w[gate:export], "approved release must execute REAL Godot native cadence test"
-assert "BASE_JUMP_LOW_FPS_NATIVE_PASS" in w[gate:export], "native test cannot be skipped with fake green"
+assert "BASE_JUMP_LOW_FPS_NATIVE_PASS" in runner, "native test cannot be skipped with fake green"
+assert "res://tests/base_jump_low_fps_smoke.gd" in runner, "workers must run REAL native harness"
+assert "RATES = (5, 10, 20, 60)" in runner, "all four sparse rates required"
 assert "qa_requests/*.json" in qa, "QA-only request not bound to isolated push path"
 assert "native_sprite_qa_gate.py" in qa and test_name in qa, "QA-only runner must pin/test exact source"
 assert "contents: read" in qa and "actions: write" not in qa, "native QA must use read-only scope"
 assert "upload-pages-artifact" not in qa and "deploy-pages" not in qa and "workflow_dispatch:" not in qa, "native QA must never deploy"
-assert "timeout 45s godot --headless" in qa, "native QA must use real Godot test"
+assert "subprocess.run(command" in runner and '"--headless"' in runner, "native QA must use real Godot processes"
 print("NATIVE_SPARSE_5_10_20_60_PREDEPLOY_GATE_PASS")
 PY
 

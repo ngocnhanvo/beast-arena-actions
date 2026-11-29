@@ -52,6 +52,10 @@ def main():
         if args.github_output:
             with open(args.github_output, "a", encoding="utf-8") as f:
                 f.write("sha=" + sha + "\n")
+                # Explicit QA-only filename opt-in for same-runner A/B.
+                # Never changes source scope or adds deployment authority.
+                slug = NAME.fullmatch(Path(args.request).as_posix()).group(3)
+                f.write("benchmark=" + str(slug.startswith("benchmark-")).lower() + "\n")
         print("NATIVE_SPRITE_QA_REQUEST_PASS: source_sha=" + sha
               + " scope=" + QA_SCOPE)
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as err:

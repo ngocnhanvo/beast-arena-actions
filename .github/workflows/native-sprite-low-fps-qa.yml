@@ -64,15 +64,27 @@ jobs:
           fi
       - name: RUN 60Hz physics with 5/10/20/60 FPS sprite presentation
         shell: bash
+        env:
+          BENCHMARK_MODE: ${{ steps.request.outputs.benchmark }}
         run: |
           set -euo pipefail
-          test -f game/experiments/physics_v2/tests/base_jump_low_fps_smoke.gd
-          timeout 45s godot --headless --path game/experiments/physics_v2 \
-            --script res://tests/base_jump_low_fps_smoke.gd 2>&1 | tee /tmp/jump6-native-cadence.log
-          grep -q "BASE_JUMP_LOW_FPS_NATIVE_PASS" /tmp/jump6-native-cadence.log
-          for rate in 5 10 20 60; do
-            grep -q "BASE_JUMP_SPARSE_RATE_PASS: fps=$rate " /tmp/jump6-native-cadence.log
-          done
+          args=()
+          if [[ "$BENCHMARK_MODE" == "true" ]]; then args+=(--benchmark); fi
+          python3 ci/run_native_sprite_rates.py --project game/experiments/physics_v2 "${args[@]}"
+      - name: Reject unsupported native presentation rate (benchmark only)
+        if: steps.request.outputs.benchmark == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          timeout 10s godot --headless --path game/experiments/physics_v2 \
+            --script res://tests/base_jump_low_fps_smoke.gd -- --presentation-fps=7 > /tmp/invalid-rate.log 2>&1
+          result=$?
+          set -e
+          test "$result" -ne 0 && test "$result" -ne 124
+          grep -q 'unsupported sparse presentation rate' /tmp/invalid-rate.log
+          if grep -q 'BASE_JUMP_.*_PASS' /tmp/invalid-rate.log; then exit 1; fi
+          echo "NATIVE_INVALID_RATE_REJECTED: fps=7"
       - name: Verify exact SHA and NO DEPLOY side effects
         env:
           EXPECTED_SHA: ${{ steps.request.outputs.sha }}

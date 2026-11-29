@@ -309,13 +309,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f game/experiments/physics_v2/tests/base_jump_low_fps_smoke.gd
-          timeout 45s godot --headless --path game/experiments/physics_v2 \
-            --script res://tests/base_jump_low_fps_smoke.gd 2>&1 | tee /tmp/jump6-low-fps.log
-          grep -q "BASE_JUMP_LOW_FPS_NATIVE_PASS" /tmp/jump6-low-fps.log
-          for rate in 5 10 20 60; do
-            grep -q "BASE_JUMP_SPARSE_RATE_PASS: fps=$rate " /tmp/jump6-low-fps.log
-          done
+          python3 pipeline/ci/run_native_sprite_rates.py --project game/experiments/physics_v2
       - name: Physics V2 native 3D contact and slope smoke test
         if: steps.change-gate.outputs.skip_build != 'true' && steps.lane.outputs.fastlane != 'true'
         run: godot --headless --path game/experiments/physics_v2 --script res://tests/physics_smoke.gd

@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 50883)
+Total output lines: 1220
+
 # CI/CD & Playwright — Runbook thực chiến
 
 ## Mục đích và boundaries
@@ -692,33 +695,7 @@ User rejected the skating rear-facing animation. Real game W moves up world -Z w
 **Trạng thái: PARTIAL — chưa hoàn tất.**
 
 ## 2026-11-26 — Both W/S Jade short-step clips at canonical /physics-v2/
-- New browser test ci/playwright_jade_three_quarter.py exercises real W AND S physically, verifies native six-cell Sprite3D frames for walk_up_guard_front and walk_down_guard_front, and screenshot each direction. Query flags are read-only test diagnostics on SAME document, never an alternative owner URL.
-- Actual test #45811584096 SUCCESS on PUBLIC df20da9 / PRIVATE source 316d597, with screenshots artifact #15114441535. Preexisting game physics/Arcade tests PASS. Rendered game is at https://ngocnhanvo.github.io/beast-arena-actions/physics-v2/ only.
-- A separately pinned LibreSprite CLI re-export of the NEW two ASE files is NOT yet evidenced. Prior source test belongs to former 1-clip asset; do not transfer its conclusion to new pair. Art aesthetic signoff remains owner-gated.
-
-**Trạng thái: PARTIAL — chưa hoàn tất.**
-
-## 2026-11-26 — Regression: equal native cel != equal visible fighter height
-
-- Real Godot source proof: old idle/run painted silhouette 70px; new W/S painted 64px inside same 80x80 RGBA cell. Fixed PRIVATE `sprite_foot_anchor.gd` with alpha-visible bbox and one non-jittering ratio; actor Sprite3D and PixelView now use same 1.09375x W/S multiplier, preserving ground-shoe alignment and unmodified physics.
-- Public `ci/playwright_jade_three_quarter.py` asserts while REAL W and S are moving the read-only telemetry `review_reference_body_height_px`, `review_walk_painted_height_px`, `review_effective_body_height_px` show <=1px mismatch after normalization, plus native 80px Cel and animation frame motion. No debug-only separate public game URL; internal query uses same document.
-- Godot/Pages run #45813542941 SUCCESS on PUBLIC 4ca521/PRIVATE 5c2eb9. New exact browser run #45813823212 must be checked for final PASS/FAIL. Never conflate old #45811584096 PASS with newly fixed PCK.
-- Owner `autocheck:false`: technical size match isn't aesthetic approval.
-
-**Trạng thái: PARTIAL — chưa hoàn tất.**
-
-## 2026-11-26 — canonical 8-direction Jade guard browser gate
-
-- On real Pages route only `https://ngocnhanvo.github.io/beast-arena-actions/physics-v2/`, test W, S, A, D, W+A, W+D, S+A, S+D using read-only `?review=1&e2e=1` diagnostics on SAME underlying document. No alternate user-facing link.
-- Each direction must have actual 60Hz motor velocity on correct X/Z sign and the expected unchanged combat action tag. A/D and diagonals are *semantic* `walk_left/walk_right` even when the ART source is reused from `walk_up/walk_down` by Z input. Mirror bit true only for leftward whole-body original sprite. Confirm six-cell frame advances and alpha-painted visible body scales to 70px; capture 8 screenshot files including visible map floor.
-- This is reuse of TWO original candidate 6x80px art sources, not eight new original sprite strips, and it never reports full 10-tag art VISUAL_ACCEPTED under `autocheck:false`.
-- Actual compiled source `0d2d2bdf`; PUBLIC `dbb3d32b`; [Build/Pages #45815352430](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/45815352430) SUCCESS; [Chromium #45815615697](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/45815615697) final outcome must be read before reporting web PASS. Earlier #45813823212 checked only W/S.
-
-**Trạng thái: PARTIAL — chưa hoàn tất.**
-
-## 2026-11-26 — 8-way Playwright attempt-2 failure diagnostic and isolated retry
-
-- Initial exact Chromium run [#45815615697](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/45815615697): attempt 1 FAIL in old Physics V2 test when first J input had no observed attack; attempt 2 PASS for main game, Physics V2, Arcade V2. **New 8-way Jade test still FAILED before S+A**, after successfully capturing W/S/A/D/W+A/W+D screenshots.
+- New browser test ci/playwright_jade_three_quarter.py exercises real W AND S physically, verifies native six-cell Sprite3D frames for walk_up_guard_front and walk_down_guard…883 tokens truncated…g W/S/A/D/W+A/W+D screenshots.
 - Retrieved real attempt-2 artifact #15116556189 (`jade-34/result.json`): at terminal timeout the player was `x=-40.10, z=28.92, y=-2111.74, grounded=false, human_visual_gait=airborne`. E2E had held the S+A input while waiting 15 seconds for a condition that did not become true, leaving the playable stage; this is NOT evidence that the first 6 directions or 3D native clip rendering failed. Exact cause of missing S+A predicate is not proven. Repeated A/D taps may cause true double-tap sprint (16 physics ticks) and is a *hypothesis*, not a verified root cause.
 - Public `ci/playwright_jade_three_quarter.py` committed fix `5d1462b086ee1f8b2867d18cf8c87ffce05fa3c9`: give >16 ticks (340ms) between keys, teleport via existing `R` to actual safe ground before every one of 8 cases, assert player grounded/near stage/velocity stopped/no sprint, lower direction predicate timeout to 5s, print failing label and full read-only Godot telemetry on failure. No game source/physics/visual changes; no test bypass.
 - New real pipeline [#45817043378](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/45817043378) is pending at checkpoint update, must verify matching PRIVATE `0d2d2bdfbccd3a331062aaeb7ee402774b3ecba0`, new PUBLIC `5d1462b086ee1f8b2867d18cf8c87ffce05fa3c9`, native PASS, Pages PASS, then fresh Chromium run and 8 actual inputs. Owner link stays unchanged.
@@ -1218,3 +1195,9 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 - First exact native-only request #46238321277 FAILED early due missing shared draw API in Private source; no deploy. Fixed target `03f89029d823ecacff8b12cdb99b86750e9689ab`.
 - Second exact native-only request #46238439232 TERMINAL SUCCESS in 34s. Godot real scene motor remains 60Hz, renderer sampled at 5/10/20/60 FPS; each had [0..5] ordered 80px poses, jump=1, land=1, max height ~1.098m, no extra F/G attack, fixed ground shadow, Idle12 restored. Full build.yml now blocks Web export/Pages on this native test; QA-only workflow never deploys.
 - This proves a formerly late native/scene failure can be caught before export. True slow GPU/browser Chrome still requires actual owner-approved deployment; user task-to-own-device <=15min target not yet measured. Checkpoint 00000040.
+
+## 2026-11-29 — Parallel real native rate workers (checkpoint 00000041)
+- Verified serial baseline #46238439232: four ~2.15s real cases run in sequence. Native gate now calls `python3 ci/run_native_sprite_rates.py --project game/experiments/physics_v2` (pipeline/ prefix in build.yml). Four independent processes keep project read-only, unique engine logs, actual 60Hz scene/input/motor and all original checks; every exact single-rate completion and exit0 is mandatory. Any worker failure/error/timeout prevents aggregate PASS. No silent serial fallback for obsolete source.
+- Compatible Private harness source: `45a3784bdccb1abcd57d94aca9b0339b38ae3397`. Optional `--presentation-fps=5|10|20|60`; default still executes the original four-case serial harness for comparison. Production art/gameplay unchanged.
+- For a bounded actual A/B, ADD exactly one QA JSON with slug starting `benchmark-`, e.g. `qa_requests/20261129-45a3784b-benchmark-parallel-rates.json`; same three keys and LOW_FPS_NATIVE_NONDEPLOY scope. This runs serial baseline then parallel on same source/runner, checks physical altitude parity, prints NATIVE_RATE_BENCHMARK JSON and tests invalid native fps=7 rejects. Ordinary QA requests run parallel only. No Web, Pages, release or public binary artifacts.
+- Local full preflight + ten adverse runner tests PASS. Real GitHub benchmark pending; do not infer whole task-to-owner-device reduction from native-only timings. Preserve canonical Chromium and owner receipt on next genuine approved art release.
