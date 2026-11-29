@@ -238,27 +238,34 @@ def main():
                     return page.wait_for_function(
                         "() => {const d=window.__beastAnimationDebug; return d && (" +
                         predicate + ") ? d : false;}", timeout=timeout).json_value()
-                page.keyboard.press("F6")
+                def click_debug(name):
+                    d = debug_wait("d.buttons && d.buttons." + name + ".length===2")
+                    x, y = d["buttons"][name]
+                    w, h = d["viewport_size"]
+                    bounds = canvas.bounding_box()
+                    page.mouse.click(bounds["x"] + x * bounds["width"]/w,
+                                     bounds["y"] + y * bounds["height"]/h)
+                debug_wait("!d.open && d.time_scale===1")
+                click_debug("toggle")
                 debug_wait("d.open && d.panel_visible && d.speed_percent===25 && d.physics_wall_hz===15 && d.time_scale===0.25 && !d.game_paused")
-                page.keyboard.press("F7")
-                debug_wait("d.open && d.mode==='frame' && d.game_paused && d.drawn_source_frame===0")
-                # Default Idle; Up wraps to active Jump4.
+                click_debug("frame_mode")
+                debug_wait("d.mode==='frame' && d.game_paused && d.drawn_source_frame===0")
                 page.keyboard.press("ArrowUp")
                 debug_wait("d.clip==='Jump' && d.frame_count===4 && d.drawn_source_frame===0")
-                for i in range(1, 4):
-                    page.keyboard.press("ArrowRight")
+                for i in range(1,4):
+                    click_debug("next")
                     debug_wait("d.source_frame===" + str(i) + " && d.drawn_source_frame===" + str(i))
-                page.keyboard.press("ArrowRight")
+                click_debug("next")
                 debug_wait("d.frame===4 && d.source_frame===3 && d.drawn_source_frame===3")
                 page.screenshot(path=str(OUT / "animation-debug-jump4.png"), full_page=True)
-                page.keyboard.press("ArrowLeft")
+                click_debug("prev")
                 debug_wait("d.frame===3 && d.drawn_source_frame===2")
-                page.keyboard.press("F7")
+                click_debug("slow_mode")
                 debug_wait("d.mode==='slow' && !d.game_paused && d.time_scale===0.25")
-                page.keyboard.press("F6")
+                click_debug("close")
                 debug_wait("!d.open && !d.panel_visible && !d.game_paused && d.time_scale===1 && d.physics_wall_hz===60")
-                report["steps"].append("F6_animation_debug_slow_clock_pause_actual_source_draw_step_close_PASS")
-                print("ANIMATION_DEBUG_CHROMIUM_PASS: F6, F7, four real preview draws, clamp, restore 60Hz", flush=True)
+                report["steps"].append("animation_debug_real_pointer_step_close_PASS")
+                print("ANIMATION_DEBUG_CHROMIUM_PASS: pointer controls, four actual preview draws, restore 60Hz", flush=True)
             # Real key gesture on the SAME no-query playable game checks the
             # private-free owner-device acknowledgement. Browser evidence is
             # not falsely attributed to the owner's actual machine.
@@ -295,6 +302,14 @@ def main():
             page.screenshot(path=str(OUT / "after-g.png"), full_page=True)
             if errors:
                 raise AssertionError("Browser errors: " + repr(errors))
+            if start.get("animation_debug_available") is True:
+                page.goto(OWNER + "?anim=1", wait_until="domcontentloaded", timeout=50000)
+                direct = debug_wait("d.open && d.panel_visible && d.speed_percent===25 && d.time_scale===0.25", 120000)
+                if direct["source_sha"] != start["source_sha"]:
+                    raise AssertionError("Animation query loaded different source")
+                page.screenshot(path=str(OUT / "animation-debug-direct.png"), full_page=True)
+                report["steps"].append("animation_debug_query_auto_open_PASS")
+                print("ANIMATION_DEBUG_QUERY_PASS: ?anim=1 auto-open on exact released source", flush=True)
             report["status"] = ("PASS_CANONICAL_ALL_BASE_CLIPS_DRAWN"
                 if report.get("multi_clip_status") == "PASS_ALL_BASE_CLIPS_DRAWN"
                 else "PASS_CANONICAL_G_REAL_INPUT_AND_DRAW_LEGACY")
