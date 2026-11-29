@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "67f3fa143a044c3f0c11cd667198915a10a36619",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Publish owner-approved native Jump6 F+G preserving real flight; slow WebGL finishes original last pose briefly after contact, no physics/collider alteration."
+}
