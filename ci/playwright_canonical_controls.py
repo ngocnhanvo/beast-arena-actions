@@ -231,6 +231,34 @@ def main():
                 report["steps"].append("punch4_real_right_and_left_F_drawn")
                 report["multi_clip_status"] = "PASS_ALL_BASE_CLIPS_DRAWN"
                 page.screenshot(path=str(OUT / "after-all-base-clips.png"), full_page=True)
+            # New opt-in local review tools. Legacy approved packages without
+            # this feature remain valid; this release must report availability.
+            if start.get("animation_debug_available") is True:
+                def debug_wait(predicate, timeout=10000):
+                    return page.wait_for_function(
+                        "() => {const d=window.__beastAnimationDebug; return d && (" +
+                        predicate + ") ? d : false;}", timeout=timeout).json_value()
+                page.keyboard.press("F6")
+                debug_wait("d.open && d.panel_visible && d.speed_percent===25 && d.physics_wall_hz===15 && d.time_scale===0.25 && !d.game_paused")
+                page.keyboard.press("F7")
+                debug_wait("d.open && d.mode==='frame' && d.game_paused && d.drawn_source_frame===0")
+                # Default Idle; Up wraps to active Jump4.
+                page.keyboard.press("ArrowUp")
+                debug_wait("d.clip==='Jump' && d.frame_count===4 && d.drawn_source_frame===0")
+                for i in range(1, 4):
+                    page.keyboard.press("ArrowRight")
+                    debug_wait("d.source_frame===" + str(i) + " && d.drawn_source_frame===" + str(i))
+                page.keyboard.press("ArrowRight")
+                debug_wait("d.frame===4 && d.source_frame===3 && d.drawn_source_frame===3")
+                page.screenshot(path=str(OUT / "animation-debug-jump4.png"), full_page=True)
+                page.keyboard.press("ArrowLeft")
+                debug_wait("d.frame===3 && d.drawn_source_frame===2")
+                page.keyboard.press("F7")
+                debug_wait("d.mode==='slow' && !d.game_paused && d.time_scale===0.25")
+                page.keyboard.press("F6")
+                debug_wait("!d.open && !d.panel_visible && !d.game_paused && d.time_scale===1 && d.physics_wall_hz===60")
+                report["steps"].append("F6_animation_debug_slow_clock_pause_actual_source_draw_step_close_PASS")
+                print("ANIMATION_DEBUG_CHROMIUM_PASS: F6, F7, four real preview draws, clamp, restore 60Hz", flush=True)
             # Real key gesture on the SAME no-query playable game checks the
             # private-free owner-device acknowledgement. Browser evidence is
             # not falsely attributed to the owner's actual machine.
