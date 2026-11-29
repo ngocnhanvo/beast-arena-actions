@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "b1ff78086921d5fd141ebdc0e54a727f6cac67b9",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner approved the six original full-body Jump6 sprites at native 80px matched to Idle12; integrate them into the canonical Physics V2 game on real F+G and verify rendering, unchanged physics and other actions."
+}
