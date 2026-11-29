@@ -1195,3 +1195,7 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 
 ## 2026-11-29 — Playwright G-first F+G chord
 - Child #46235978647 logged jump_events=0, accepted_punch_count=1, so F-first artificial 45ms delay caused an ordinary punch in slow runner. Updated canonical and preopened-tab test to down G immediately followed by F, hold both 65ms, release F then G. Never remove jump=1/no phantom strike/all 6 frames requirements. New owner-release checkpoint must await terminal native/Chrome proof.
+
+## 2026-11-29 — Terminal SUCCESS real native Jump6 F+G
+- **Deployed immutable Private source SHA**: `6acfa78cd4ddad452e416d9baf7ac082e466814f`; Public release `a7c06eef6a16bbad01bcf146da961bf1c83c9c9f`; child #46236217788 terminal SUCCESS full Godot/Pages/canonical Chrome; parent #46236202011 terminal SUCCESS same-tab canary (140.8s). Exact browser source + versioned PCK matched, Jump6 6×80px all frames DRAWN and PRESENTED, physical one F+G jump and landing/no additional punch or kick, Idle12/Walk4/Punch4/Kick6 regressions PASS.
+- Fixes validated: cap source pose by rendered count to prevent slow WebGL skipping first pose, bounded grounded visual tail finishes last pose without modifying real jump altitude/physics, use immediate G-first then F overlapping key event (hold both 65ms) instead of artificial F lead. No behavior relaxation. File checkpoint 00000036, owner personal visual review pending.
