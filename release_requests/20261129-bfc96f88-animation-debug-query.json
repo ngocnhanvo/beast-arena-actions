@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "private_source_sha": "bfc96f8811488647ea0aadee226e0c6f26b9abae",
+  "approval_scope": "OWNER_REQUESTED_INGAME_REVIEW",
+  "owner_request": "Owner requests actual deploy of Animation Debug, direct ?anim=1 link, visible mouse controls, slow motion, original source frame inspection, preserve existing Base artwork and normal gameplay."
+}
