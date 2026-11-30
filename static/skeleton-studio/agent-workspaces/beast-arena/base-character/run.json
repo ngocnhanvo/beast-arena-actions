@@ -1,0 +1,542 @@
+{
+  "schema": "beast-arena/skeleton-studio-v2",
+  "version": 2,
+  "canvas": [
+    80,
+    80
+  ],
+  "groundY": 72,
+  "facing": "right",
+  "nearSide": "right",
+  "joints": [
+    {
+      "id": "hip",
+      "name": "Hông",
+      "parent": null,
+      "side": "center"
+    },
+    {
+      "id": "neck",
+      "name": "Cổ",
+      "parent": "hip",
+      "side": "center"
+    },
+    {
+      "id": "head",
+      "name": "Đầu",
+      "parent": "neck",
+      "side": "center"
+    },
+    {
+      "id": "rightShoulder",
+      "name": "Vai phải",
+      "parent": "neck",
+      "side": "right"
+    },
+    {
+      "id": "rightElbow",
+      "name": "Khuỷu phải",
+      "parent": "rightShoulder",
+      "side": "right"
+    },
+    {
+      "id": "rightHand",
+      "name": "Bàn tay phải",
+      "parent": "rightElbow",
+      "side": "right"
+    },
+    {
+      "id": "leftShoulder",
+      "name": "Vai trái",
+      "parent": "neck",
+      "side": "left"
+    },
+    {
+      "id": "leftElbow",
+      "name": "Khuỷu trái",
+      "parent": "leftShoulder",
+      "side": "left"
+    },
+    {
+      "id": "leftHand",
+      "name": "Bàn tay trái",
+      "parent": "leftElbow",
+      "side": "left"
+    },
+    {
+      "id": "rightKnee",
+      "name": "Gối phải",
+      "parent": "hip",
+      "side": "right"
+    },
+    {
+      "id": "rightAnkle",
+      "name": "Cổ chân phải",
+      "parent": "rightKnee",
+      "side": "right"
+    },
+    {
+      "id": "rightToe",
+      "name": "Mũi chân phải",
+      "parent": "rightAnkle",
+      "side": "right"
+    },
+    {
+      "id": "leftKnee",
+      "name": "Gối trái",
+      "parent": "hip",
+      "side": "left"
+    },
+    {
+      "id": "leftAnkle",
+      "name": "Cổ chân trái",
+      "parent": "leftKnee",
+      "side": "left"
+    },
+    {
+      "id": "leftToe",
+      "name": "Mũi chân trái",
+      "parent": "leftAnkle",
+      "side": "left"
+    }
+  ],
+  "frames": [
+    {
+      "id": "agent-run6-f1",
+      "name": "01 · Phải chạm đất",
+      "durationMs": 90,
+      "rootWorldX": 0,
+      "contacts": [
+        "rightToe"
+      ],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          45
+        ],
+        "neck": [
+          45,
+          29
+        ],
+        "head": [
+          46,
+          21
+        ],
+        "rightShoulder": [
+          43,
+          31
+        ],
+        "rightElbow": [
+          33.937,
+          35.226
+        ],
+        "rightHand": [
+          31.156,
+          43.786
+        ],
+        "rightKnee": [
+          52.679,
+          53.015
+        ],
+        "rightAnkle": [
+          52,
+          68
+        ],
+        "rightToe": [
+          55,
+          72
+        ],
+        "leftShoulder": [
+          45,
+          32.5
+        ],
+        "leftElbow": [
+          52.314,
+          39.32
+        ],
+        "leftHand": [
+          61.117,
+          37.449
+        ],
+        "leftKnee": [
+          37.975,
+          59.863
+        ],
+        "leftAnkle": [
+          23,
+          59
+        ],
+        "leftToe": [
+          26,
+          63
+        ]
+      },
+      "boneLayers": {}
+    },
+    {
+      "id": "agent-run6-f2",
+      "name": "02 · Phải giữ trụ",
+      "durationMs": 90,
+      "rootWorldX": 10,
+      "contacts": [
+        "rightToe"
+      ],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          42
+        ],
+        "neck": [
+          45,
+          26
+        ],
+        "head": [
+          46,
+          18
+        ],
+        "rightShoulder": [
+          43,
+          28
+        ],
+        "rightElbow": [
+          36.572,
+          35.66
+        ],
+        "rightHand": [
+          41.072,
+          43.455
+        ],
+        "rightKnee": [
+          48.394,
+          54.431
+        ],
+        "rightAnkle": [
+          42,
+          68
+        ],
+        "rightToe": [
+          45,
+          72
+        ],
+        "leftShoulder": [
+          45,
+          29.5
+        ],
+        "leftElbow": [
+          45.872,
+          39.462
+        ],
+        "leftHand": [
+          54.028,
+          43.266
+        ],
+        "leftKnee": [
+          49.999,
+          53.181
+        ],
+        "leftAnkle": [
+          35,
+          53
+        ],
+        "leftToe": [
+          38,
+          57
+        ]
+      },
+      "boneLayers": {}
+    },
+    {
+      "id": "agent-run6-f3",
+      "name": "03 · Phải nhấc / trái tiến",
+      "durationMs": 90,
+      "rootWorldX": 20,
+      "contacts": [],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          42
+        ],
+        "neck": [
+          45,
+          26
+        ],
+        "head": [
+          46,
+          18
+        ],
+        "rightShoulder": [
+          43,
+          28
+        ],
+        "rightElbow": [
+          43.872,
+          37.962
+        ],
+        "rightHand": [
+          51.666,
+          33.462
+        ],
+        "rightKnee": [
+          40.969,
+          56.969
+        ],
+        "rightAnkle": [
+          26,
+          56
+        ],
+        "rightToe": [
+          29,
+          60
+        ],
+        "leftShoulder": [
+          45,
+          29.5
+        ],
+        "leftElbow": [
+          38.572,
+          37.16
+        ],
+        "leftHand": [
+          40.443,
+          45.964
+        ],
+        "leftKnee": [
+          54.514,
+          38.212
+        ],
+        "leftAnkle": [
+          52,
+          53
+        ],
+        "leftToe": [
+          55,
+          57
+        ]
+      },
+      "boneLayers": {}
+    },
+    {
+      "id": "agent-run6-f4",
+      "name": "04 · Trái chạm đất",
+      "durationMs": 90,
+      "rootWorldX": 30,
+      "contacts": [
+        "leftToe"
+      ],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          45
+        ],
+        "neck": [
+          45,
+          29
+        ],
+        "head": [
+          46,
+          21
+        ],
+        "rightShoulder": [
+          43,
+          31
+        ],
+        "rightElbow": [
+          50.314,
+          37.82
+        ],
+        "rightHand": [
+          59.117,
+          35.949
+        ],
+        "rightKnee": [
+          37.975,
+          59.863
+        ],
+        "rightAnkle": [
+          23,
+          59
+        ],
+        "rightToe": [
+          26,
+          63
+        ],
+        "leftShoulder": [
+          45,
+          32.5
+        ],
+        "leftElbow": [
+          35.937,
+          36.726
+        ],
+        "leftHand": [
+          33.156,
+          45.286
+        ],
+        "leftKnee": [
+          52.679,
+          53.015
+        ],
+        "leftAnkle": [
+          52,
+          68
+        ],
+        "leftToe": [
+          55,
+          72
+        ]
+      },
+      "boneLayers": {}
+    },
+    {
+      "id": "agent-run6-f5",
+      "name": "05 · Trái giữ trụ",
+      "durationMs": 90,
+      "rootWorldX": 40,
+      "contacts": [
+        "leftToe"
+      ],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          42
+        ],
+        "neck": [
+          45,
+          26
+        ],
+        "head": [
+          46,
+          18
+        ],
+        "rightShoulder": [
+          43,
+          28
+        ],
+        "rightElbow": [
+          43.872,
+          37.962
+        ],
+        "rightHand": [
+          52.028,
+          41.766
+        ],
+        "rightKnee": [
+          49.999,
+          53.181
+        ],
+        "rightAnkle": [
+          35,
+          53
+        ],
+        "rightToe": [
+          38,
+          57
+        ],
+        "leftShoulder": [
+          45,
+          29.5
+        ],
+        "leftElbow": [
+          38.572,
+          37.16
+        ],
+        "leftHand": [
+          43.072,
+          44.955
+        ],
+        "leftKnee": [
+          48.394,
+          54.431
+        ],
+        "leftAnkle": [
+          42,
+          68
+        ],
+        "leftToe": [
+          45,
+          72
+        ]
+      },
+      "boneLayers": {}
+    },
+    {
+      "id": "agent-run6-f6",
+      "name": "06 · Trái nhấc / phải tiến",
+      "durationMs": 90,
+      "rootWorldX": 50,
+      "contacts": [],
+      "locked": false,
+      "positions": {
+        "hip": [
+          40,
+          42
+        ],
+        "neck": [
+          45,
+          26
+        ],
+        "head": [
+          46,
+          18
+        ],
+        "rightShoulder": [
+          43,
+          28
+        ],
+        "rightElbow": [
+          36.572,
+          35.66
+        ],
+        "rightHand": [
+          38.443,
+          44.464
+        ],
+        "rightKnee": [
+          54.514,
+          38.212
+        ],
+        "rightAnkle": [
+          52,
+          53
+        ],
+        "rightToe": [
+          55,
+          57
+        ],
+        "leftShoulder": [
+          45,
+          29.5
+        ],
+        "leftElbow": [
+          45.872,
+          39.462
+        ],
+        "leftHand": [
+          53.666,
+          34.962
+        ],
+        "leftKnee": [
+          40.969,
+          56.969
+        ],
+        "leftAnkle": [
+          26,
+          56
+        ],
+        "leftToe": [
+          29,
+          60
+        ]
+      },
+      "boneLayers": {}
+    }
+  ],
+  "review": "POSES_NOT_YET_OWNER_APPROVED",
+  "template": "beast-arena/run6-skeleton-template-v1",
+  "origin": "agent-workspaces/beast-arena/base-character/run.json"
+}
