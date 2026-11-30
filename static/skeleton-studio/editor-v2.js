@@ -765,5 +765,27 @@
       e.preventDefault();setFrame(index+(e.key==='ArrowRight'?1:-1));
     }
   });
+  // Explicit bridge for GitHub-backed agents. Local edits remain separate until
+  // an owner-authorized import or a conflict-safe remote update is applied.
+  window.SkeletonStudioAgentBridge = {
+    validate: valid,
+    getCurrent: () => clone(data),
+    getLocation: () => window.SkeletonLibrary?.activeNames() || null,
+    applyRemote: incoming => {
+      if (!valid(incoming)) throw Error('Tài liệu agent không hợp lệ');
+      const old={data,index,selected};
+      snapshot();
+      data=clone(incoming);
+      index=Math.min(index,data.frames.length-1);
+      selected=joint(selected)?selected:(joint('hip')?'hip':data.joints[0].id);
+      if(!persist()){
+        data=old.data;index=old.index;selected=old.selected;
+        undo.pop();render();
+        throw Error('Không lưu được bản agent; trạng thái cũ đã được giữ');
+      }
+      render();
+      return true;
+    }
+  };
   load();render();
 })();
