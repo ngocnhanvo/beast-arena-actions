@@ -19,7 +19,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('soft_js',root+'skeleton-studio/idle-soft-v1.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -67,11 +67,15 @@ jobs:
                           assert 'function isPoseAwarePack' in text and 'pack.frameRestJoints[index]' in text and 'cache[id]?.frames?.[index]' in text and 'Xem da RUN6 (nháp)' in text, 'STUDIO_POSE_AWARE_SIX_FRAME_SKIN_NOT_LIVE'
                           assert 'function applyPartTransform' in text and 'ctx.scale(t.ratio,t.crossRatio)' in text and 'skinPartModels' in text and 'function clearPartAdjust' in text, 'STUDIO_SKIN_MODEL_SCOPED_WIDTH_LOCK_NOT_LIVE'
                           assert 'function isArtFirstIdlePack' in text and 'doc.frames.length===1' in text and 'isModelScopedPack' in text, 'IDLE_ART_FIRST_GUARD_NOT_LIVE'
-                          assert 'function useFullIdleGeometry(frame,doc)' in text and 'const asset=imageForPart(id,frame,doc,index)' in text and 'const im=imageForPart(e.id,frame,doc)' in text, 'IDLE_ART_FIRST_FULL_GEOMETRY_NOT_LIVE'
+                          assert 'function useFullIdleGeometry(frame,doc)' in text and 'const asset=imageForPart(id,frame,doc,index)' in text and 'const im=useSoft?cache[e.id]:imageForPart(e.id,frame,doc)' in text, 'IDLE_ART_FIRST_FULL_GEOMETRY_NOT_LIVE'
                           assert 'REST_EXACT_JOINT_SAFE_FULL_REVIEW' in text and 'return item.joint||item.full' in text, 'IDLE_ART_FIRST_JOINT_SAFE_MODE_NOT_LIVE'
                           assert 'softEngine.render(frame)' in text and 'softSourceImage' in text, 'IDLE_SOFT_PREVIEW_GLUE_NOT_LIVE'
                           assert 'for (const value of Object.values(value.restJoints))' not in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_REGRESSION'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
+                      elif name=='soft_js':
+                          text=body.decode('utf-8')
+                          assert 'window.BeastIdleSoftWarp={create}' in text and 'function inverseAt(x,y,marks)' in text and 'function render(frame)' in text, 'IDLE_SOFT_HELPER_NOT_LIVE'
+                          assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'IDLE_SOFT_HELPER_UNSAFE_SOURCE'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/run6-skeleton-template-v1' in text and 'function create(existing)' in text and 'function kneeIK' in text and 'function armFK' in text, 'RUN6_TEMPLATE_MISSING'
