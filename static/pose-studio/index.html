@@ -106,12 +106,16 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
 <div class="ik-panel" id="handIkPanel">
 <h3>Đưa nắm đấm vào trước ngực · IK</h3>
+<label class="limit-switch" for="armMirrorFrame"><input id="armMirrorFrame" type="checkbox" checked> Gập khuỷu trái/phải đối xứng (rig mới)</label>
+<p class="hint">Hai tay gập đúng hướng với cùng góc Z. Nạp JSON cũ vẫn giữ rig cũ để không làm đảo tư thế đã lưu; có thể bật rig mới để so sánh.</p>
 <label class="limit-switch" for="ikEnabled"><input id="ikEnabled" type="checkbox"> Bật kéo bàn tay</label>
+<label class="limit-switch" for="ikKeepHandFacing"><input id="ikKeepHandFacing" type="checkbox" checked> Cố giữ hướng bàn tay khi kéo (trong giới hạn cổ tay)</label>
 <p class="hint">Bật IK khi đã tạm dừng. Kéo vòng <strong style="color:#60d5ff">xanh: tay phải</strong> hoặc <strong style="color:#ffba78">cam: tay trái</strong>, hoặc kéo chính nắm đấm. Vai và khuỷu tự điều chỉnh, không cần mở X/Y khuỷu.</p>
 <div class="ik-target-buttons">
 <button data-ik-chest="right" type="button">Tay phải → trước ngực</button>
 <button data-ik-chest="left" type="button">Tay trái → trước ngực</button>
 </div>
+<button id="resetBothArms" class="wide" type="button">Đưa cả hai tay về T-pose</button>
 <p id="ikStatus" class="frame-hint" aria-live="polite">Kéo trong mặt phẳng của camera, chuyển góc Bên hông nếu muốn chỉnh độ sâu. Pose/Frame sửa bằng IK vẫn lưu JSON.</p>
 </div>
 <div class="sep"></div>
@@ -304,15 +308,24 @@ function changeHand(side,style){
  byId(side==="right"?"handRight":"handLeft").value=style;
  return true;
 }
+const rightElbowFrames={before:null,after:null};
 for(const side of ["right","left"]){
  const dir=side==="right"?-1:1;
  const shoulder=bone(side+"Shoulder",spine,dir*.46,.75,.015);
  ball(shoulder,.215,skin,[0,0,0],side+"Shoulder",1.02,.97,1.0);
  capsule(shoulder,.57,.178,skin,[dir*.285,0,0],-dir*Math.PI/2,side+"Shoulder");
- const elbow=bone(side+"Elbow",shoulder,dir*.56,0,0);
+ // RIGHT has two fixed Rx(180) frames bracketing editable elbow +Z.
+ // The pair cancels in T-pose and makes physical right bend mirror LEFT.
+ const elbowMount=new THREE.Group();elbowMount.position.x=dir*.56;shoulder.add(elbowMount);
+ const elbow=bone(side+"Elbow",elbowMount,0,0,0);
  ball(elbow,.162,skin,[0,0,0],side+"Elbow");
- capsule(elbow,.46,.148,skin,[dir*.23,0,0],-dir*Math.PI/2,side+"Elbow");
- const wrist=bone(side+"Wrist",elbow,dir*.46,0,0);
+ const forearmMount=new THREE.Group();elbow.add(forearmMount);
+ if(side==="right"){
+  elbowMount.rotation.x=Math.PI;forearmMount.rotation.x=Math.PI;
+  rightElbowFrames.before=elbowMount;rightElbowFrames.after=forearmMount;
+ }
+ capsule(forearmMount,.46,.148,skin,[dir*.23,0,0],-dir*Math.PI/2,side+"Elbow");
+ const wrist=bone(side+"Wrist",forearmMount,dir*.46,0,0);
  for(const style of HAND_STYLES)handVariants[side][style]=makeHandVariant(wrist,side,dir,style);
  const hip=bone(side+"Hip",root,dir*.235,-.04,0);
  capsule(hip,.40,.227,shorts,[0,-.13,0],0,side+"Hip");
@@ -325,14 +338,25 @@ for(const side of ["right","left"]){
  // Five toe tips are part of the articulated bare foot; no shoes.
  for(let j=0;j<4;j++)ball(ankle,.054,skin,[(j-1.5)*.078,-.115,.365-(j>1?.02:0)],side+"Ankle",.9,.78,1.1);
 }
+let mirroredElbows=true;
+const ARM_FRAME_PROFILE="beast-arena/anatomical-mirror-elbow-v3";
+const LEGACY_ARM_FRAME_PROFILE="beast-arena/legacy-elbow-frame-v2";
+function setArmFrameMode(enabled){
+ mirroredElbows=!!enabled;
+ const angle=mirroredElbows?Math.PI:0;
+ rightElbowFrames.before.rotation.x=angle;
+ rightElbowFrames.after.rotation.x=angle;
+ byId("armMirrorFrame").checked=mirroredElbows;
+ // Keep saved joint Euler angles identical when changing modes.
+ joints.rightShoulder.updateWorldMatrix(true,true);
+}
 const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",rightElbow:"Khuỷu phải",rightWrist:"Bàn tay phải",leftShoulder:"Vai trái",leftElbow:"Khuỷu trái",leftWrist:"Bàn tay trái",rightHip:"Hông phải",rightKnee:"Gối phải",rightAnkle:"Bàn chân phải",leftHip:"Hông trái",leftKnee:"Gối trái",leftAnkle:"Bàn chân trái"};
 for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
 
 // Editor guardrail only, not a full biomechanics/IK or collision solver.
-// Revert cp81: changing ONLY the right elbow Z sign while preserving shoulder
-// rest orientation made the entire forearm fold behind the body (owner image).
-// This authored rig uses +Z for its 0..155 degree elbow bend on BOTH sides.
-// Joint-space Euler signs cannot be inferred from world-space arm direction alone.
+// Never sign-flip the right elbow Euler directly: cp81 broke user poses.
+// The v3 fixed frames mirror physical flexion with both UI Z values 0..155.
+// Legacy arm geometry is recoverable for previous exported JSON files.
 // Knees still hinge on local +X; never change gameplay character skeleton here.
 const JOINT_LIMITS=Object.freeze({
  spine:{x:[-28,28],y:[-35,35],z:[-28,28]},
@@ -472,6 +496,13 @@ function updateSelectedPalmStatus(){
   (hit?"X đã chạm giới hạn, không kéo tiếp. ":"")+
   "Bấm Ngửa/Úp để tự chọn hướng đúng; tăng X không luôn làm ngửa hơn.";
 }
+byId("armMirrorFrame").addEventListener("change",e=>{
+ pause();setArmFrameMode(e.target.checked);markFrameDirty();updateSliders();syncHandIKHandles();
+ const message=mirroredElbows
+  ?"Rig v3: khuỷu trái/phải gập đối xứng với góc Z dương; bàn tay vẫn chỉnh riêng."
+  :"Rig cũ: đã giữ lại hình học tay trước đây; bật v3 để chỉnh gập đối xứng.";
+ byId("ikStatus").textContent=message;status.textContent=message;
+});
 byId("jointLimits").addEventListener("change",e=>{
  pause();dragSession=null;
  jointLimitsEnabled=e.target.checked;
