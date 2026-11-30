@@ -29,6 +29,11 @@ p,.hint{font-size:12px;color:var(--muted);line-height:1.6}small{color:var(--mute
 .warning{padding:10px;border:1px solid #795e36;border-radius:8px;background:#392c20;color:#f1cb88;font-size:12px;line-height:1.6}
 hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 @media(max-width:1110px){.layout{grid-template-columns:250px minmax(300px,1fr)}aside.right{grid-column:1/-1;border-left:none;border-top:1px solid var(--border)}}@media(max-width:690px){.layout{display:flex;flex-direction:column}.mid{order:1;padding:14px}.layout aside:first-child{order:2}.layout aside.right{order:3}.stage-shell{padding:6px}header{padding:10px}.frame-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.library-panel{border-bottom:1px solid var(--border);padding-bottom:18px;margin-bottom:25px}
+.library-panel .buttons button{font-size:11px;padding:7px 5px}
+.library-path{font-size:12px;font-weight:700;color:#f4d399;overflow-wrap:anywhere}
+.library-tree{max-height:110px;overflow:auto;padding:7px;background:#0c1d2e;border:1px solid #35506e;border-radius:8px;margin:10px 0;font-size:12px}
+.library-folder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px}.library-child{padding-left:15px}.library-grandchild{padding-left:30px}
 </style>
 </head>
 <body>
@@ -38,6 +43,24 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 </header>
 <div class="layout">
 <aside>
+ <section class="library-panel" aria-label="Thư viện dự án và nhân vật">
+  <h2>00 / Thư viện Dự án → Nhân vật → Hoạt ảnh</h2>
+  <div id="libraryBreadcrumb" class="library-path">Beast Arena / Base Character / Hoạt ảnh 01</div>
+  <div id="libraryCounts" class="hint"></div>
+  <div id="libraryFolderTree" class="library-tree" aria-label="Cây thư mục hiện tại"></div>
+  <div class="field"><label for="libraryProject">📁 Dự án</label><select id="libraryProject"></select></div>
+  <div class="buttons"><button id="libraryNewProject">+ Tạo dự án</button><button id="libraryRenameProject">Đổi tên</button><button class="danger" id="libraryDeleteProject">Xóa</button></div>
+  <div class="field"><label for="libraryCharacter">📁 Nhân vật</label><select id="libraryCharacter"></select></div>
+  <div class="buttons"><button id="libraryNewCharacter">+ Nhân vật</button><button id="libraryRenameCharacter">Đổi tên</button><button class="danger" id="libraryDeleteCharacter">Xóa</button></div>
+  <button id="libraryDuplicateCharacter" class="wide">Nhân bản nhân vật và toàn bộ hoạt ảnh</button>
+  <div class="field"><label for="libraryClip">📄 Hoạt ảnh</label><select id="libraryClip"></select></div>
+  <div class="buttons"><button id="libraryNewClip">+ Hoạt ảnh</button><button id="libraryDuplicateClip">Nhân bản</button></div>
+  <div class="buttons"><button id="libraryRenameClip">Đổi tên</button><button class="danger" id="libraryDeleteClip">Xóa</button></div>
+  <div class="buttons"><button class="primary" id="libraryExportZip">↓ Sao lưu ZIP</button><button id="libraryExportJSON">↓ JSON toàn bộ</button></div>
+  <div class="field"><label for="libraryImport">↑ Khôi phục thư viện từ ZIP hoặc JSON</label><input id="libraryImport" type="file" accept=".zip,.json,application/zip,application/json"></div>
+  <p id="libraryStatus" role="status">Mỗi hoạt ảnh tự lưu trên máy đang sử dụng.</p>
+  <p>Thư mục trên trang này lưu trong bộ nhớ trình duyệt. <b>Xuất ZIP</b> để có thư mục thật trên máy: Dự án / Nhân vật / Hoạt ảnh.json. Muốn chuyển máy hoặc bảo quản lâu dài, hãy sao lưu ZIP/JSON.</p>
+ </section>
  <section>
   <h2>01 / Danh sách frame <span id="frameTotal"></span></h2>
   <div id="frames" class="frame-grid"></div>
@@ -120,6 +143,7 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
  </section>
 </aside>
 </div>
+<script src="./library-v1.js"></script>
 <script src="./editor-v2.js"></script>
 </body>
 </html>
