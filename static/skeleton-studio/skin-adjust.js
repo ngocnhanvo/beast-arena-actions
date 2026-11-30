@@ -200,7 +200,8 @@
          !isSafeImage(part.image) || !Number.isFinite(part.z))
         throw Error('Bộ phận không hợp lệ: '+id);
     }
-    if(isArtFirstIdlePack(value)) {
+    if(value.skinCompatibility==='ART_FIRST_IDLE_V1' ||
+       value.skinCompatibility==='ART_FIRST_NEUTRAL_V1') {
       if(value.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1' &&
          !isSafeImage(value.softSourceImage))
         throw Error('Thiếu ảnh Idle gốc để xem da mềm');
@@ -209,7 +210,8 @@
         'rightThigh','rightShin','rightFoot'];
       if(keys.length!==15||ids.some(id=>!value.parts[id]))
         throw Error('Idle art-first phải có đủ 15 mảnh đúng danh tính cơ thể');
-      if(isNeutralTPosePack(value) && value.artSurfaceMode!=='NEUTRAL_COMPLETE_VECTOR_PARTS_V1')
+      if(value.skinCompatibility==='ART_FIRST_NEUTRAL_V1' &&
+         value.artSurfaceMode!=='NEUTRAL_COMPLETE_VECTOR_PARTS_V1')
         throw Error('T-pose phải sử dụng 15 mảnh vẽ mới đầy đủ, không cắt từ Idle cũ');
       if(value.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED' &&
           keys.some(id=>!isSafeImage(value.parts[id].fullImage)))
