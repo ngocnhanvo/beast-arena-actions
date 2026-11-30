@@ -31,10 +31,10 @@ jobs:
                       if status!=200: raise RuntimeError('HTTP_'+str(status))
                       if name=='editor':
                           text=body.decode('utf-8')
-                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text, 'EDITOR_MARKERS_MISSING'
+                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text, 'EDITOR_DEPTH_UI_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
-                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text, 'EDITOR_V2_JS_MARKERS_MISSING'
+                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text, 'EDITOR_DEPTH_JS_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
                       elif name=='library_js':
                           text=body.decode('utf-8')
