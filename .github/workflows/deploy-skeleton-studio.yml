@@ -69,10 +69,10 @@ jobs:
           assert neutral.exists() and 'base-neutral-tpose-f1' in neutral.read_text()
           assert 'beast-arena/base-character/neutral-tpose' in Path('static/skeleton-studio/agent-workspaces/index.json').read_text()
           assert 'id="skinOpenNeutralWorkspace"' in src
-          assert "ART_FIRST_NEUTRAL_V1" in skin
           assert '07 / Chỉnh từng mảnh da' in src and '08 / Xuất và nhập thiết kế' in src
           assert src.index('04 / Sơ đồ khớp xương') < src.index('07 / Chỉnh từng mảnh da') < src.index('08 / Xuất và nhập thiết kế')
           skin=Path('static/skeleton-studio/skin-adjust.js').read_text()
+          assert "ART_FIRST_NEUTRAL_V1" in skin
           assert 'function useFullIdleGeometry' in skin and 'part.fullImage' in skin
           assert 'REST_EXACT_JOINT_SAFE_FULL_REVIEW' in skin and 'part.jointImage' in skin
           soft=Path('static/skeleton-studio/idle-soft-v1.js').read_text()
