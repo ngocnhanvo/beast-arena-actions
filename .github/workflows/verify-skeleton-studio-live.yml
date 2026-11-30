@@ -45,6 +45,8 @@ jobs:
                           assert 'id="handRight"' in text and 'id="handLeft"' in text and 'function makeHandVariant(wrist,side,dir,style)' in text, 'POSE_STUDIO_HAND_PRESETS_NOT_LIVE'
                           assert 'hands:normalizeHands(currentHands)' in text and 'changeHand("left",hands.left)' in text, 'POSE_STUDIO_HAND_KEYFRAMES_NOT_LIVE'
                           assert 'for(let k=-1;k<=1;k++)ball(wrist' not in text, 'POSE_STUDIO_OLD_FINGER_BUMPS_LIVE'
+                          assert 'function setPalmFacing(side,direction)' in text and 'data-palm-side="left"' in text and 'data-palm-side="right"' in text, 'POSE_STUDIO_PALM_DIRECTION_NOT_LIVE'
+                          assert 'x:[-125,125]' in text and 'targetInParent=projected.normalize()' in text, 'POSE_STUDIO_FOREARM_ROLL_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')

@@ -31,6 +31,8 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 .frame-strip button.current{background:#216ec1;color:white;border-color:#8ec6ff}
 .frame-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}
 .frame-hint{font-size:11px;color:#c4daf0;min-height:38px;line-height:1.5}
+.palm-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.palm-buttons button{min-width:0;padding:8px 3px;font-size:12px}
 
 .limit-switch{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:10px;background:#1d3956;border:1px solid #41698b;border-radius:10px;font-size:13px;font-weight:700;color:#e4f3ff;cursor:pointer}
 .limit-switch input{width:18px;height:18px;accent-color:#40c79a;flex-shrink:0}
@@ -101,6 +103,14 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="handLeft">Tay trái</label>
 <select id="handLeft"><option value="fist">Nắm đấm ✊</option><option value="palm">Chưởng · tay mở</option><option value="chop">Chặt · cạnh tay</option><option value="claw">Móc · vuốt</option><option value="point">Trỏ</option><option value="relax">Thả lỏng</option></select>
 <p id="handStatus" class="frame-hint" aria-live="polite">Mặc định hai tay nắm đấm. Đổi trước khi Đặt pose làm gốc hoặc chỉnh riêng trong từng frame Bake.</p>
+<div class="sep"></div>
+<h2>6. Lật ngửa / úp lòng bàn tay</h2>
+<p class="hint">Xoay dọc cẳng tay (trục X của khớp cổ tay), không xoay cả cánh tay. Nút Ngửa hướng lòng bàn tay lên trời; Úp hướng xuống đất. Nắm đấm khó thấy mặt lòng bàn tay, nên chọn kiểu Chưởng để quan sát dễ hơn.</p>
+<label>Tay phải</label>
+<div class="palm-buttons"><button data-palm-side="right" data-palm-dir="up">Ngửa ↑</button><button data-palm-side="right" data-palm-dir="neutral">Giữa</button><button data-palm-side="right" data-palm-dir="down">Úp ↓</button></div>
+<label>Tay trái</label>
+<div class="palm-buttons"><button data-palm-side="left" data-palm-dir="up">Ngửa ↑</button><button data-palm-side="left" data-palm-dir="neutral">Giữa</button><button data-palm-side="left" data-palm-dir="down">Úp ↓</button></div>
+<p class="frame-hint" id="palmStatus" aria-live="polite">Chọn một nút để lật tay. Bật giới hạn khớp thì cẳng tay dừng ở biên cho phép.</p>
 </section>
 <section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Bật <b>Giới hạn khớp tự nhiên</b> để chặn bẻ ngược; tắt để xoay tự do.</p><p>4. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p>
 <div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Nhân vật 3D được dựng bằng hình học gốc mới; tỉ lệ và bảng màu dựa theo phong cách Base Idle, không nhúng pixel/tài nguyên PRIVATE. Đây là concept chưa được duyệt.</p></section>
@@ -275,8 +285,10 @@ const JOINT_LIMITS=Object.freeze({
  leftShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
  rightElbow:{x:[0,0],y:[0,0],z:[0,155]},
  leftElbow:{x:[0,0],y:[0,0],z:[0,155]},
- rightWrist:{x:[-50,50],y:[-40,40],z:[-55,55]},
- leftWrist:{x:[-50,50],y:[-40,40],z:[-55,55]},
+ // Local X is FOREARM axial pronation/supination in this prototype, not flexion at the wrist.
+ // Wider than the previous ±50° so the palm can face up/down without disabling the lock.
+ rightWrist:{x:[-125,125],y:[-40,40],z:[-55,55]},
+ leftWrist:{x:[-125,125],y:[-40,40],z:[-55,55]},
  rightHip:{x:[-105,65],y:[-45,45],z:[-42,42]},
  leftHip:{x:[-105,65],y:[-45,45],z:[-42,42]},
  rightKnee:{x:[0,135],y:[0,0],z:[0,0]},
@@ -323,7 +335,8 @@ function updateJointLimitUI(){
  gizmo.showY=!locked||limit.y[0]!==limit.y[1];
  gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
  byId("limitInfo").textContent=locked
-  ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. Kéo tới ngưỡng sẽ dừng."
+  ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. "+
+    (selected.endsWith("Wrist")?"Trục X lật ngửa/úp cẳng tay.":"Kéo tới ngưỡng sẽ dừng.")
   : names[selected]+" · X/Y/Z xoay tự do ±180°.";
 }
 
@@ -592,6 +605,42 @@ for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).add
  if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
 });
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
+// Rotate an open palm around the local forearm X axis, not via shoulder/world-axis guessing.
+// Use the actual parent world orientation so 'Ngửa' means facing toward world +Y.
+const PALM_DIRECTIONS={up:new THREE.Vector3(0,1,0),down:new THREE.Vector3(0,-1,0)};
+function setPalmFacing(side,direction){
+ const name=side+"Wrist",wrist=joints[name];
+ if(!wrist||!["up","neutral","down"].includes(direction))return;
+ pause();chooseJoint(name);
+ let wanted=0;
+ if(direction!=="neutral"){
+  wrist.parent.updateWorldMatrix(true,false);
+  const parentRotation=wrist.parent.getWorldQuaternion(new THREE.Quaternion());
+  const forearmWorld=new THREE.Vector3(1,0,0).applyQuaternion(parentRotation).normalize();
+  const desiredWorld=PALM_DIRECTIONS[direction];
+  const projected=desiredWorld.clone().addScaledVector(forearmWorld,-desiredWorld.dot(forearmWorld));
+  if(projected.lengthSq()<1e-4){
+   const msg="Cẳng tay đang gần thẳng đứng, không xác định được mặt ngửa/úp bằng cách xoay dọc cẳng tay. Hãy chỉnh cánh tay nằm ngang hơn.";
+   byId("palmStatus").textContent=msg;status.textContent=msg;return;
+  }
+  const targetInParent=projected.normalize().applyQuaternion(parentRotation.clone().invert());
+  // A local +Z palm normal rotated by local X: (y,z)=(-sin(x),cos(x)).
+  wanted=THREE.MathUtils.radToDeg(Math.atan2(-targetInParent.y,targetInParent.z));
+ }
+ const rotation=wrist.rotation,otherY=rotation.y,otherZ=rotation.z;
+ wrist.rotation.set(THREE.MathUtils.degToRad(wanted),otherY,otherZ,"XYZ");
+ const limited=clampBone(name);
+ markFrameDirty();updateSliders();
+ const type=currentHands[side];
+ const note=limited?" — đã chạm giới hạn cẳng tay. Có thể đổi góc tay hoặc tắt khóa nếu cần tư thế đặc biệt.":" — đã lưu hướng xoay vào pose đang chỉnh.";
+ const description={up:"ngửa (hướng lên)",neutral:"trung tính",down:"úp (hướng xuống)"}[direction];
+ const msg=(side==="left"?"Tay trái":"Tay phải")+" "+description+note+
+  (type==="fist"?" Dùng kiểu Chưởng để nhìn rõ lòng bàn tay.":"");
+ byId("palmStatus").textContent=msg;status.textContent=msg;
+}
+document.querySelectorAll("[data-palm-side]").forEach(button=>{
+ button.addEventListener("click",()=>setPalmFacing(button.dataset.palmSide,button.dataset.palmDir));
+});
 const HAND_LABELS={fist:"Nắm đấm",palm:"Chưởng",chop:"Chặt tay",claw:"Móc/vuốt",point:"Trỏ",relax:"Thả lỏng"};
 for(const [side,id] of [["right","handRight"],["left","handLeft"]]){
  byId(id).addEventListener("change",e=>{

@@ -142,6 +142,8 @@ jobs:
           assert 'id="handRight"' in pose and 'id="handLeft"' in pose and 'function makeHandVariant(wrist,side,dir,style)' in pose, 'POSE_STUDIO_HANDS_UI_MISSING'
           assert 'for(const style of HAND_STYLES)handVariants[side][style]' in pose and 'hands:normalizeHands(currentHands)' in pose and 'changeHand("right",hands.right)' in pose, 'POSE_STUDIO_HANDS_PERSISTENCE_MISSING'
           assert 'for(let k=-1;k<=1;k++)ball(wrist' not in pose, 'POSE_STUDIO_LEGACY_KNUCKLES_PRESENT'
+          assert 'function setPalmFacing(side,direction)' in pose and 'data-palm-side="left"' in pose and 'data-palm-side="right"' in pose, 'POSE_STUDIO_PALM_DIRECTION_CONTROLS_MISSING'
+          assert 'x:[-125,125]' in pose and 'targetInParent=projected.normalize()' in pose and 'markFrameDirty();updateSliders();' in pose, 'POSE_STUDIO_FOREARM_ROLL_LIMIT_MISSING'
           assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
