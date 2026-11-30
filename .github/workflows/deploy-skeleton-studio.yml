@@ -187,6 +187,7 @@ jobs:
           shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
           shutil.copyfile('static/skeleton-studio/editor-v2.js',dest/'editor-v2.js')
           shutil.copyfile('static/skeleton-studio/skin-adjust.js',dest/'skin-adjust.js')
+          shutil.copyfile('static/skeleton-studio/idle-soft-v1.js',dest/'idle-soft-v1.js')
           shutil.copyfile('static/skeleton-studio/run6-template.js',dest/'run6-template.js')
           shutil.copyfile('static/skeleton-studio/agent-sync.js',dest/'agent-sync.js')
           shutil.copytree('static/skeleton-studio/agent-workspaces',dest/'agent-workspaces',dirs_exist_ok=True)
