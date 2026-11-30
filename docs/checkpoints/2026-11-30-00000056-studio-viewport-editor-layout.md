@@ -15,8 +15,9 @@
 
 ## Release evidence
 - Public baseline before change: cp00000055, editor+agent workspaces Pages [#46369782489](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46369782489) SUCCESS, dynamic manifest HTTP [#46369963280](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46369963280) SUCCESS; PRIVATE main `b8465c75515d`, untouched.
-- New editor-only deploy run [#46371256336](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371256336), latest HTML commit `476da1ac079f`. Intermediate deploy [#46371231705](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371231705) may complete or be cancelled as GitHub serializes Pages.
-- Fresh marker verifier [#46371266225](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371266225) on workflow commit `d020423a704d`. Must record terminal success and actual fresh-marker live proof rather than assuming success from earlier checks.
+- **Latest editor-only Pages deploy terminal SUCCESS:** [#46371256336](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371256336) for HTML SHA `476da1ac079f7dcf7cec47688c56dbbeb47a4195`. Actual stage job `141688519458` and Pages publish job `141688662923` both terminal SUCCESS; original game artifact restored with `APPROVED_PHYSICS_V2_PCK_BYTES 1061492` and `SKELETON_AGENT_WORKSPACE_VALID_PASS 1`. Pages log: `Created deployment for 476da1ac079f7dcf7cec47688c56dbbeb47a4195`.
+- **Strict live HTTP marker verification terminal SUCCESS:** [#46371266225](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371266225), job `141688390720`. The actual log first showed `EDITOR_FIXED_STAGE_LAYOUT_MISSING` for 2 attempts before GitHub Pages propagation, then `PAGES_LIVE_EDITOR_PASS HTTP_200 bytes_checked=23595`, `PAGES_LIVE_GAME_PASS HTTP_200 bytes_checked=12954`, `PAGES_LIVE_RECEIPT_PASS HTTP_200 bytes_checked=372`, `SKELETON_STUDIO_LIVE_PASS_AND_GAME_PRESERVED`. This proves the new CSS/frame strip is hosted, not that real visual use is owner-approved.
+- First work-in-progress HTML deployment [#46371231705](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46371231705) also terminal SUCCESS, but latest #46371256336 is authoritative for final heading and markup.
 - DO NOT confuse HTML static release with user browser viewport QA; owner must check on their laptop and small screen.
 
 ## Owner acceptance / next action
@@ -24,4 +25,4 @@
 - If locally installed browser still shows old global document scroll, inspect exact new HTML/layout with cache bypass. If side scroll somehow leaks, inspect body height and CSS breakpoint cascade before modifying JS.
 - PRIVATE PR #22 draft sync remains separate scope. No product art signoff.
 
-**Trạng thái: PARTIAL — chưa hoàn tất nghiệm thu trực quan của chủ dự án và đồng bộ bản nháp private; terminal release proof to record.**
+**Trạng thái: PARTIAL — Pages/strict live HTTP PASS; chủ dự án chưa nghiệm thu thao tác trên laptop/mobile và PR private #22 vẫn chưa đồng bộ.**
