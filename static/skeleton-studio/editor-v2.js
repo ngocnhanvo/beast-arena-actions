@@ -222,6 +222,10 @@
   function renderQuickDepth() {
     const {group,ids}=quickDepthSelection();
     const el=$('quickDepthLayer');
+    const autoOption=[...el.options].find(o=>o.value==='auto');
+    if(autoOption) autoOption.textContent=ids.length
+      ? 'Tự động ('+(defaultBoneLayer(joint(ids[0]))>0?'+':'')+defaultBoneLayer(joint(ids[0]))+')'
+      : 'Tự động';
     const values=new Set(ids.map(id=>{
       const f=frame();
       return Object.prototype.hasOwnProperty.call(f.boneLayers||{},id)
