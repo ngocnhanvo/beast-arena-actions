@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/verify-skeleton-studio-live.yml', 'static/skeleton-studio/**']
+  workflow_dispatch:  # rerun real Pages verification after a delayed Pages publication
 permissions:
   contents: read
 jobs:
