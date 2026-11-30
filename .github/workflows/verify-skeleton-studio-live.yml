@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -31,11 +31,15 @@ jobs:
                       if status!=200: raise RuntimeError('HTTP_'+str(status))
                       if name=='editor':
                           text=body.decode('utf-8')
-                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'id="addJoint"' in text, 'EDITOR_MARKERS_MISSING'
+                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text, 'EDITOR_MARKERS_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text, 'EDITOR_V2_JS_MARKERS_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
+                      elif name=='library_js':
+                          text=body.decode('utf-8')
+                          assert 'beast-arena/skeleton-library-v1' in text and 'function exportAll' in text and 'function importAll' in text, 'LIBRARY_JS_MISSING'
+                          assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_LIBRARY_ART_LEAK'
                           assert 'data:image/png;base64' not in text, 'PUBLIC_PRIVATE_IMAGE_LEAK'
                       elif name=='game':
                           assert b'Godot' in body or b'godot' in body.lower() or b'canvas' in body.lower(), 'GAME_WEB_ENTRY_INVALID'
