@@ -168,6 +168,31 @@
     if (!joint(selected)) selected = data.joints[0].id;
     return joint(selected);
   }
+  // Anatomical right/left never changes. Rendering depth is a separate dimension.
+  // A segment uses its child joint ID; per-frame overrides support self-occlusion.
+  function defaultBoneLayer(j) {
+    if (j.side === 'center') return 0;
+    const near = data.nearSide === 'left' ? 'left' : 'right';
+    return j.side === near ? 1 : -1;
+  }
+  function effectiveBoneLayer(j, f = frame()) {
+    const own = f.boneLayers || {};
+    return Object.prototype.hasOwnProperty.call(own, j.id)
+      ? own[j.id] : defaultBoneLayer(j);
+  }
+  const DEPTH_LABEL = {'-2':'Rất xa','-1':'Sau thân','0':'Ngang thân','1':'Trước thân','2':'Rất gần'};
+  function setBoneDepth(id, choice) {
+    const j = joint(id);
+    if (!j || !j.parent || !['auto','-2','-1','0','1','2'].includes(choice)) return;
+    change(() => {
+      const f = frame();
+      if (!f.boneLayers) f.boneLayers = {};
+      if (choice === 'auto') delete f.boneLayers[id];
+      else f.boneLayers[id] = Number(choice);
+      f.locked = false;
+      data.review = 'POSES_NOT_YET_OWNER_APPROVED';
+    });
+  }
   function descendants(id) {
     const all = [];
     function walk(parent) {
@@ -368,6 +393,20 @@
     $('leftStance').checked=frame().contacts.includes('leftToe');
     $('rightStance').disabled=!joint('rightToe');
     $('leftStance').disabled=!joint('leftToe');
+    $('cameraNearSide').value = data.nearSide === 'left' ? 'left' : 'right';
+    const override = frame().boneLayers || {};
+    $('boneLayer').disabled = !j.parent;
+    $('boneLayer').value = j.parent && Object.prototype.hasOwnProperty.call(override,j.id)
+      ? String(override[j.id]) : 'auto';
+    const depth = effectiveBoneLayer(j);
+    const from = j.parent ? joint(j.parent)?.name : null;
+    $('boneLayerInfo').textContent = !j.parent
+      ? 'Khớp gốc không có đoạn xương nối từ khớp cha.'
+      : 'Đoạn ' + from + ' → ' + j.name + ': lớp ' + depth + ' (' +
+        DEPTH_LABEL[String(depth)] + '), ' +
+        (Object.prototype.hasOwnProperty.call(override,j.id) ? 'đã chỉnh riêng cho frame này.' :
+          'tự động theo góc nhìn. Bấm đoạn xương trên canvas để chọn.');
+    $('resetFrameLayers').disabled = !Object.keys(override).length;
   }
   function renderFrameDetails() {
     const f=frame();
@@ -537,6 +576,15 @@
   $('jointName').addEventListener('change',e=>saveInspectField(selected,'name',e.target.value));
   $('jointSide').addEventListener('change',e=>saveInspectField(selected,'side',e.target.value));
   $('jointParent').addEventListener('change',e=>saveInspectField(selected,'parent',e.target.value));
+  $('cameraNearSide').addEventListener('change',e=>{
+    if (!['right','left'].includes(e.target.value)) return;
+    change(()=>{data.nearSide=e.target.value;data.review='POSES_NOT_YET_OWNER_APPROVED';});
+  });
+  $('boneLayer').addEventListener('change',e=>setBoneDepth(selected,e.target.value));
+  $('resetFrameLayers').onclick=()=>change(()=>{
+    frame().boneLayers={};frame().locked=false;
+    data.review='POSES_NOT_YET_OWNER_APPROVED';
+  });
   for (const key of ['X','Y']) {
     $('joint'+key).addEventListener('change',() => {
       const point=[Number($('jointX').value),Number($('jointY').value)];
