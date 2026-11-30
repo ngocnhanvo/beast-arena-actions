@@ -55,8 +55,12 @@
   function isPoseAwarePack(value) {
     return !!value && value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2';
   }
+  function isNeutralTPosePack(value) {
+    return !!value && value.skinCompatibility==='ART_FIRST_NEUTRAL_V1';
+  }
   function isArtFirstIdlePack(value) {
-    return !!value && value.skinCompatibility==='ART_FIRST_IDLE_V1';
+    return !!value && (value.skinCompatibility==='ART_FIRST_IDLE_V1' ||
+      isNeutralTPosePack(value));
   }
   const isModelScopedPack = value => isPoseAwarePack(value)||isArtFirstIdlePack(value);
   function compatibleDocument(value,doc) {
@@ -99,7 +103,9 @@
       w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
-        isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame'+
+        isArtFirstIdlePack(pack)?(isNeutralTPosePack(pack)?
+          ' · T-pose chính diện · 15 mảnh vẽ mới · 1 frame' :
+          ' · Idle art-first · 15 mảnh · 1 frame')+
           (pack.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1'?
             ' · Da mềm preview · NHÁP.':
           pack.artSurfaceMode==='REST_EXACT_JOINT_SAFE_FULL_REVIEW'?
@@ -194,7 +200,7 @@
          !isSafeImage(part.image) || !Number.isFinite(part.z))
         throw Error('Bộ phận không hợp lệ: '+id);
     }
-    if(value.skinCompatibility==='ART_FIRST_IDLE_V1') {
+    if(isArtFirstIdlePack(value)) {
       if(value.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1' &&
          !isSafeImage(value.softSourceImage))
         throw Error('Thiếu ảnh Idle gốc để xem da mềm');
@@ -203,6 +209,8 @@
         'rightThigh','rightShin','rightFoot'];
       if(keys.length!==15||ids.some(id=>!value.parts[id]))
         throw Error('Idle art-first phải có đủ 15 mảnh đúng danh tính cơ thể');
+      if(isNeutralTPosePack(value) && value.artSurfaceMode!=='NEUTRAL_COMPLETE_VECTOR_PARTS_V1')
+        throw Error('T-pose phải sử dụng 15 mảnh vẽ mới đầy đủ, không cắt từ Idle cũ');
       if(value.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED' &&
           keys.some(id=>!isSafeImage(value.parts[id].fullImage)))
         throw Error('Bộ da Idle hoàn chỉnh thiếu ảnh phần cơ thể bị che');
@@ -246,7 +254,9 @@
   async function decodePack(incoming) {
     validatePack(incoming);
     if(isArtFirstIdlePack(incoming) && !compatibleDocument(incoming,current()))
-      throw Error('Đây là da Idle 1 frame. Hãy bấm “Mở khung Idle 1 frame” trước; không nạp lên RUN6.');
+      throw Error(isNeutralTPosePack(incoming)?
+        'Đây là da T-pose 1 frame. Bấm “Mở khung T-pose mới” rồi nạp lại; không áp vào Idle/RUN6.' :
+        'Đây là da Idle 1 frame. Hãy bấm “Mở khung Idle 1 frame” trước; không nạp lên RUN6.');
     if(isPoseAwarePack(incoming)){
       const doc=current();
       if(doc.frames.length!==incoming.frameIds.length ||
@@ -384,10 +394,13 @@
       ready.style.color='#ffd49c';
       toggle.textContent='⚠ Xem da lỗi (nháp)';
     } else if(isDraftPack()) {
-      toggle.textContent=isArtFirstIdlePack(pack)?'🎨 Xem da Idle 15 mảnh (nháp)':
+      toggle.textContent=isNeutralTPosePack(pack)?'🎨 Xem da T-pose 15 mảnh (nháp)':
         isArtFirstIdlePack(pack)?'🎨 Xem da Idle 15 mảnh (nháp)':
-      isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
-      message(isArtFirstIdlePack(pack)?
+        isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
+      message(isNeutralTPosePack(pack)?
+        'Đã nạp 15 phần cơ thể vẽ mới ở T-pose chính diện. Khớp đã đặt theo hình thể; '+
+        'chọn tay hoặc chân rồi kéo điểm vàng. Chưa tạo hoạt ảnh, chưa duyệt da.' :
+        isArtFirstIdlePack(pack)?
         'Đã nạp 15 mảnh Idle gốc cho 1 frame. Chọn mảnh tay/chân và kéo khớp vàng. '+
         'Không làm RUN6. Phần bị che vẫn chờ duyệt.' :
         isPoseAwarePack(pack)?
@@ -722,7 +735,7 @@
   }
   function setMode(on) {
     if(on && pack && !compatibleDocument(pack,current())) {
-      message('Model không thuộc workspace hiện tại. Chọn đúng Idle 1 frame hoặc RUN6.',true);
+      message('Model không thuộc workspace hiện tại. Chọn T-pose mới, Idle hoặc RUN6 phù hợp.',true);
       return false;
     }
     if(on && isSourceOnlyPack(pack)) {
@@ -738,7 +751,7 @@
     }
     if(on && !pack) {
       // Do NOT hide/fade the skeleton until every part image is decoded.
-      message('Chưa có hình da để kéo. Chọn file Idle 15 mảnh ở thanh ngay trên canvas.',true);
+      message('Chưa có hình da để kéo. Nạp JSON 15 mảnh tương ứng với workspace ở trên.',true);
       return false;
     }
     enabled=!!on;
@@ -754,6 +767,8 @@
     stage.style.opacity=enabled?(showRig.checked?'.18':'.05'):'1';
     toggle.textContent=enabled?'🦴 Về xương' :
       modelQuality?.incomplete?'⚠ Xem da lỗi (nháp)':
+      isNeutralTPosePack(pack)?'🎨 Xem da T-pose 15 mảnh (nháp)':
+      isArtFirstIdlePack(pack)?'🎨 Xem da Idle 15 mảnh (nháp)':
       isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':
       isDraftPack()?'⚠ Xem da HD (nháp)':'🎨 Bật chỉnh da';
     $('skinModePanel').classList.toggle('skin-active',enabled);
@@ -879,6 +894,14 @@
     sel.value=id;
     sel.dispatchEvent(new Event('change',{bubbles:true}));
     $('agentOpen').click(); // existing explicit confirmation; keeps all other clips
+  });
+  $('skinOpenNeutralWorkspace').addEventListener('click',()=>{
+    const sel=$('agentEntry'),id='beast-arena/base-character/neutral-tpose';
+    if(!sel || !Array.from(sel.options).some(o=>o.value===id))
+      return message('Chưa đồng bộ khung T-pose. Mở Workspace AI và bấm Làm mới.',true);
+    sel.value=id;
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+    $('agentOpen').click(); // existing confirmation and separate library clip
   });
   replaceBtn.addEventListener('click',()=>fileInput.click());
   clearBtn.addEventListener('click',()=>{

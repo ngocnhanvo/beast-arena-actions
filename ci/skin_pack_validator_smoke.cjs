@@ -144,6 +144,15 @@ console.log('SKIN_ART_FIRST_IDLE_JOINT_ENVELOPE_PASS');
 assert.ok(src.includes('function softActive(frame,doc)') && src.includes('softEngine.render(frame)'));
 assert.ok(src.includes('softEngine.inverse(') && src.includes('softSourceImage'));
 console.log('SKIN_IDLE_ART_FIRST_SOFT_EDITOR_ENTRY_PASS');
+assert.ok(src.includes("value.skinCompatibility==='ART_FIRST_NEUTRAL_V1'"),
+  'NEW neutral T-pose mode must not copy Idle geometry');
+assert.ok(src.includes("value.artSurfaceMode!=='NEUTRAL_COMPLETE_VECTOR_PARTS_V1'"),
+  'Reject old source-cut parts disguised as new neutral skin');
+assert.ok(src.includes("doc.frames[0].id===value.workspaceFrameId"),
+  'One-frame neutral source must not apply to Idle or RUN6');
+assert.ok(src.includes("skinOpenNeutralWorkspace"),
+  'Neutral T-pose one-frame handoff missing');
+console.log('SKIN_ART_FIRST_NEUTRAL_TPOSE_SAFE_WORKSPACE_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 

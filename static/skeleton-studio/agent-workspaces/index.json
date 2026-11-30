@@ -19,6 +19,14 @@
       "clip": "Idle art-first",
       "path": "agent-workspaces/beast-arena/base-character/idle-art-first.json",
       "review": "IDLE_ART_FIRST_NOT_OWNER_APPROVED"
+    },
+    {
+      "id": "beast-arena/base-character/neutral-tpose",
+      "project": "Beast Arena",
+      "character": "Base Character",
+      "clip": "Neutral T-pose",
+      "path": "agent-workspaces/beast-arena/base-character/neutral-tpose.json",
+      "review": "NEUTRAL_TPOSE_OWNER_ART_REVIEW_PENDING"
     }
   ]
 }

@@ -1,0 +1,182 @@
+{
+  "schema": "beast-arena/skeleton-studio-v2",
+  "version": 2,
+  "canvas": [
+    80,
+    80
+  ],
+  "groundY": 76,
+  "facing": "front",
+  "nearSide": "right",
+  "joints": [
+    {
+      "id": "hip",
+      "name": "Hông",
+      "parent": null,
+      "side": "center"
+    },
+    {
+      "id": "neck",
+      "name": "Cổ",
+      "parent": "hip",
+      "side": "center"
+    },
+    {
+      "id": "head",
+      "name": "Đầu",
+      "parent": "neck",
+      "side": "center"
+    },
+    {
+      "id": "rightShoulder",
+      "name": "Vai phải",
+      "parent": "neck",
+      "side": "right"
+    },
+    {
+      "id": "rightElbow",
+      "name": "Khuỷu phải",
+      "parent": "rightShoulder",
+      "side": "right"
+    },
+    {
+      "id": "rightHand",
+      "name": "Bàn tay phải",
+      "parent": "rightElbow",
+      "side": "right"
+    },
+    {
+      "id": "leftShoulder",
+      "name": "Vai trái",
+      "parent": "neck",
+      "side": "left"
+    },
+    {
+      "id": "leftElbow",
+      "name": "Khuỷu trái",
+      "parent": "leftShoulder",
+      "side": "left"
+    },
+    {
+      "id": "leftHand",
+      "name": "Bàn tay trái",
+      "parent": "leftElbow",
+      "side": "left"
+    },
+    {
+      "id": "rightKnee",
+      "name": "Gối phải",
+      "parent": "hip",
+      "side": "right"
+    },
+    {
+      "id": "rightAnkle",
+      "name": "Cổ chân phải",
+      "parent": "rightKnee",
+      "side": "right"
+    },
+    {
+      "id": "rightToe",
+      "name": "Mũi chân phải",
+      "parent": "rightAnkle",
+      "side": "right"
+    },
+    {
+      "id": "leftKnee",
+      "name": "Gối trái",
+      "parent": "hip",
+      "side": "left"
+    },
+    {
+      "id": "leftAnkle",
+      "name": "Cổ chân trái",
+      "parent": "leftKnee",
+      "side": "left"
+    },
+    {
+      "id": "leftToe",
+      "name": "Mũi chân trái",
+      "parent": "leftAnkle",
+      "side": "left"
+    }
+  ],
+  "frames": [
+    {
+      "id": "base-neutral-tpose-f1",
+      "name": "Neutral T-pose - 01 (only)",
+      "durationMs": 120,
+      "rootWorldX": 0,
+      "locked": false,
+      "contacts": [
+        "rightToe",
+        "leftToe"
+      ],
+      "positions": {
+        "hip": [
+          40,
+          50
+        ],
+        "neck": [
+          40,
+          28
+        ],
+        "head": [
+          40,
+          16
+        ],
+        "rightShoulder": [
+          29,
+          32.7
+        ],
+        "rightElbow": [
+          16,
+          33.6
+        ],
+        "rightHand": [
+          7.3,
+          34
+        ],
+        "leftShoulder": [
+          51,
+          32.7
+        ],
+        "leftElbow": [
+          64,
+          33.6
+        ],
+        "leftHand": [
+          72.7,
+          34
+        ],
+        "rightKnee": [
+          35.2,
+          63.5
+        ],
+        "rightAnkle": [
+          35.2,
+          72.6
+        ],
+        "rightToe": [
+          30,
+          76
+        ],
+        "leftKnee": [
+          44.8,
+          63.5
+        ],
+        "leftAnkle": [
+          44.8,
+          72.6
+        ],
+        "leftToe": [
+          50,
+          76
+        ]
+      },
+      "boneLayers": {}
+    }
+  ],
+  "review": "NEUTRAL_TPOSE_OWNER_ART_REVIEW_PENDING",
+  "template": "beast-arena/art-first-neutral-front-tpose-v1",
+  "origin": "agent-workspaces/beast-arena/base-character/neutral-tpose.json"
+}
