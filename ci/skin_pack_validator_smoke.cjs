@@ -85,6 +85,18 @@ assert.ok(src.includes("legacyCached=true;updateModelIdentity();setMode(false)")
 assert.ok(src.includes("localStorage.removeItem(PACK_KEY)"),
   'Must expose targeted local skin cache removal');
 console.log('SKIN_STALE_PACK_RECOVERY_PASS');
+// SOURCE_REFERENCE_ONLY must fail closed when actual original-image data is missing.
+const sourceGateStart=src.indexOf('  function isSourceOnlyPack(value) {');
+const sourceGateEnd=src.indexOf('  // Recognize only the obsolete 72x88',sourceGateStart);
+assert.ok(sourceGateStart>=0&&sourceGateEnd>sourceGateStart);
+const isSourceOnlyPack=new Function(src.slice(sourceGateStart,sourceGateEnd)+'\nreturn isSourceOnlyPack;')();
+assert.equal(isSourceOnlyPack({status:'DRAFT_COMPLETED_FROM_ORIGINAL_NOT_OWNER_APPROVED'}),true);
+assert.equal(isSourceOnlyPack({skinCompatibility:'SOURCE_REFERENCE_ONLY'}),true);
+assert.equal(isSourceOnlyPack({...sample}),false);
+assert.throws(()=>validatePack({...sample,skinCompatibility:'SOURCE_REFERENCE_ONLY'}),/Thiếu ảnh Idle gốc/);
+assert.ok(src.includes('function toggleIdleReference(show)'),'Source-only must have an original Idle review mode');
+assert.ok(src.includes('if(isSourceOnlyPack(pack))'),'Source-only can never accidentally export Run sprites');
+console.log('SKIN_IDLE_SOURCE_ONLY_GUARD_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 

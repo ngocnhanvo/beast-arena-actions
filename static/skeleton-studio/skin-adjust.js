@@ -17,6 +17,7 @@
   const sourceNode = $('skinPackSource');
   const replaceBtn = $('skinReplacePack');
   const clearBtn = $('skinClearPack');
+  const referenceWarning = $('skinReferenceWarning');
   const partSelect = $('skinPartSelect');
   const modeSelect = $('skinEditMode');
   const rotate = $('skinPartRotate');
@@ -36,6 +37,7 @@
   let pack = null, cache = {}, enabled = false, selected = 'rightUpper', drag = null;
   let modelQuality = null, warningAcknowledged = false;
   let legacyCached = false, selectedFileName = '';
+  let referenceImage = null, referenceVisible = false;
   const clone = x => JSON.parse(JSON.stringify(x));
   const clamp = (v,lo=0,hi=80) => Math.min(hi,Math.max(lo,v));
   const round = v => Math.round(v*10)/10;
@@ -44,6 +46,13 @@
   const isDraftPack = () => !!pack &&
     (pack.productionRenderAllowed === false ||
       /^DRAFT|VISIBLE_SOURCE_ONLY|NOT_OWNER_APPROVED/.test(pack.status||''));
+  // Source-only raster segments are NOT riggable skins. Their shapes come
+  // from one flattened Idle pose, with arbitrary source overlap and seams.
+  function isSourceOnlyPack(value) {
+    return !!value && (value.skinCompatibility==='SOURCE_REFERENCE_ONLY' ||
+      value.status==='DRAFT_COMPLETED_FROM_ORIGINAL_NOT_OWNER_APPROVED' ||
+      value.status==='DRAFT_SOURCE_REFERENCE_ONLY_NOT_RUN_SKIN');
+  }
   // Recognize only the obsolete 72x88 source-crop pack, not all low-res models.
   function isLegacyCutoutPack(value) {
     return !!value && Array.isArray(value.canvas) &&
@@ -68,7 +77,9 @@
     sourceNode.textContent=(old?'⚠ BỘ DA CŨ — không phải HD. ':'Đang dùng nguồn da ')+
       w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
-      (old?' · Hãy nạp JSON 362×362 mới.':isDraftPack()?' · Bản nháp, chưa duyệt.':'');
+      (old?' · Hãy nạp JSON 362×362 mới.':
+        isSourceOnlyPack(pack)?' · Chỉ ảnh Idle gốc, CHƯA có da RUN6.':
+        isDraftPack()?' · Bản nháp, chưa duyệt.':'');
     sourceNode.style.color=old?'#ffd49c':'#c5ddf5';
   }
   const message = (value,bad=false) => {
@@ -78,6 +89,7 @@
     ready.textContent = bad ? (pack?'Có lỗi · vẫn giữ model cũ':'Lỗi mở model') :
       modelQuality?.incomplete
         ? Object.keys(pack.parts).length+' mảnh · thiếu '+modelQuality.sparse.length+' đoạn'
+        : isSourceOnlyPack(pack) ? 'Idle gốc · chưa skin RUN6'
         : isDraftPack() ? Object.keys(pack.parts).length+' mảnh · da HD nháp'
         : pack ? Object.keys(pack.parts).length+' mảnh · đã sẵn sàng'
           : 'Chưa nạp bộ da';
@@ -134,6 +146,12 @@
         !value.canvas.every(n=>Number.isInteger(n)&&n>0&&n<=1024) ||
         !value.restJoints || !value.parts || typeof value.parts!=='object')
       throw Error('Bộ da không đúng định dạng Skin Parts Pack V1');
+    // SOURCE_REFERENCE_ONLY always includes the actual unmodified Idle PNG.
+    // Older source-only packs without it remain importable but cannot
+    // activate the broken per-bone rendering.
+    if(value.skinCompatibility==='SOURCE_REFERENCE_ONLY' &&
+        !isSafeImage(value.referenceIdleImage))
+      throw Error('Thiếu ảnh Idle gốc trong gói đối chiếu');
     const sourceScaleFactor=value.sourcePixelsPerNativeUnit ?? 1;
     if(!Number.isFinite(sourceScaleFactor) || sourceScaleFactor<1 || sourceScaleFactor>16)
       throw Error('Tỷ lệ pixel nguồn HD không hợp lệ');
@@ -156,6 +174,16 @@
   }
   async function decodePack(incoming) {
     validatePack(incoming);
+    let decodedReference=null;
+    if(isSafeImage(incoming.referenceIdleImage)) {
+      decodedReference=new Image();
+      decodedReference.src=incoming.referenceIdleImage;
+      try { await decodedReference.decode(); }
+      catch(err) { throw Error('Ảnh tham chiếu Idle gốc không mở được'); }
+      if(decodedReference.naturalWidth!==incoming.canvas[0] ||
+         decodedReference.naturalHeight!==incoming.canvas[1])
+        throw Error('Ảnh Idle gốc và kích thước canvas không khớp');
+    }
     const entries=Object.entries(incoming.parts);
     message('Đang đọc '+entries.length+' mảnh da. Giữ nguyên trang trong lúc tải...');
     const decoded=await Promise.all(entries.map(async ([id,part])=>{
@@ -175,7 +203,8 @@
     const rebuilt=Object.fromEntries(decoded);
     const audit=inspectModelCompleteness(rebuilt,incoming);
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
-    legacyCached=false;
+    referenceImage=decodedReference;referenceVisible=false;legacyCached=false;
+    referenceWarning.hidden=!isSourceOnlyPack(incoming);
     updateModelIdentity();
     partSelect.replaceChildren();
     for(const id of Object.keys(pack.parts)) {
@@ -188,7 +217,17 @@
     partSelect.value=selected;
     for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
         'skinExportPNG','skinExportAtlas','skinExportJSON'])$(id).disabled=false;
-    if(audit.incomplete) {
+    if(isSourceOnlyPack(incoming)) {
+      partSelect.disabled=true;
+      for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
+          'skinExportPNG','skinExportAtlas'])$(id).disabled=true;
+      toggle.textContent=referenceImage?'🖼 Đối chiếu Idle gốc':'⚠ Cần nguồn Idle gốc';
+      message(referenceImage ?
+        '15 mảnh chỉ là SOURCE Idle. Dùng ảnh Idle nguyên gốc để đối chiếu xương; KHÔNG gắn RUN6/không xuất sprite.' :
+        'Gói da này chưa có ảnh Idle nguyên gốc. Chọn lại file JSON “DOI_CHIEU_REFERENCE_ONLY”.',!referenceImage);
+      ready.textContent='Idle gốc · chưa skin RUN6';
+      ready.style.color='#ffd49c';
+    } else if(audit.incomplete) {
       message(modelWarning(),true);
       ready.textContent=decoded.length+' mảnh · thiếu '+audit.sparse.length+' đoạn';
       ready.style.color='#ffd49c';
@@ -284,7 +323,32 @@
       ctx.restore();
     }
   }
+  function paintReferenceImage() {
+    if(!referenceVisible || !referenceImage)return;
+    const ctx=paint.getContext('2d');
+    if(!ctx)return;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,paint.width,paint.height);
+    // Original source pixels are unchanged; 70% opacity keeps skeleton
+    // joints readable. This is NOT a run-pose artwork render.
+    ctx.globalAlpha=.70;
+    ctx.drawImage(referenceImage,0,0,paint.width,paint.height);
+    ctx.globalAlpha=1;
+  }
+  function toggleIdleReference(show) {
+    referenceVisible=!!show && !!referenceImage;
+    enabled=false;drag=null;
+    canvas.style.display='none';
+    paint.style.display=referenceVisible?'block':'none';
+    stage.style.opacity='1';
+    stage.style.pointerEvents='auto';
+    toggle.textContent=referenceVisible?'🦴 Chỉ xem xương':'🖼 Đối chiếu Idle gốc';
+    $('skinModePanel').classList.remove('skin-active');
+    if(referenceVisible)paintReferenceImage();
+    return referenceVisible;
+  }
   function draw(doc=current()) {
+    if(referenceVisible){paintReferenceImage();return;}
     if(!enabled || !pack)return;
     const frame=info(doc);
     if(!frame) return;
@@ -409,12 +473,24 @@
     e.preventDefault();
   }
   function setMode(on) {
+    if(on && isSourceOnlyPack(pack)) {
+      if(!referenceImage) {
+        message('Model hiện tại thiếu ảnh nguồn gốc; nạp JSON đối chiếu Idle mới.',true);
+        return false;
+      }
+      const visible=toggleIdleReference(!referenceVisible);
+      message(visible?'Đang xem Idle gốc (không biến dạng theo RUN). Kéo khớp xương để căn chỉnh.' :
+        'Đã ẩn Idle tham chiếu. Chỉ hiển thị xương RUN6.');
+      ready.textContent='Idle gốc · chưa skin RUN6';
+      return true;
+    }
     if(on && !pack) {
       // Do NOT hide/fade the skeleton until every part image is decoded.
       message('Chưa có hình da để kéo. Chọn file Idle 15 mảnh ở thanh ngay trên canvas.',true);
       return false;
     }
     enabled=!!on;
+    referenceVisible=false;
     canvas.style.display=enabled?'block':'none';
     paint.style.display=enabled?'block':'none';
     stage.style.pointerEvents=enabled?'none':'auto';
@@ -468,6 +544,8 @@
   }
   async function exportPNG(all=false) {
     if(!pack)return message('Hãy tải model da trước khi xuất ảnh.',true);
+    if(isSourceOnlyPack(pack))
+      return message('Chưa thể xuất ảnh RUN6: bộ này chỉ có Idle gốc, chưa có lớp da gắn khớp hoàn chỉnh.',true);
     if((modelQuality?.incomplete || isDraftPack()) && !confirm(
       modelQuality?.incomplete ?
       'Bộ da đang thiếu '+modelQuality.sparse.length+
@@ -500,7 +578,14 @@
       updateModelIdentity();
       try{localStorage.setItem(PACK_KEY,JSON.stringify(data));}
       catch(err){message('Da đã mở, nhưng trình duyệt thiếu dung lượng để nhớ file sau khi tải lại.',true);}
-      if(modelQuality?.incomplete || isDraftPack()) {
+      if(isSourceOnlyPack(pack)) {
+        setMode(false);
+        toggleIdleReference(!!referenceImage);
+        message(referenceImage ?
+          'Đã mở Idle gốc để đối chiếu. Hình gốc giữ nguyên, ông vẫn kéo các khớp xương được. CHƯA có da RUN6.' :
+          'Gói da cũ thiếu ảnh Idle gốc. Nạp bản JSON đối chiếu mới.',!referenceImage);
+        ready.textContent='Idle gốc · chưa skin RUN6';
+      } else if(modelQuality?.incomplete || isDraftPack()) {
         // Never auto-hide the accurate skeleton for incomplete or unapproved body art.
         setMode(false);
         if(modelQuality?.incomplete) {
@@ -530,6 +615,7 @@
     try{localStorage.removeItem(PACK_KEY);}
     catch(err){return message('Không thể gỡ model đã lưu: '+err.message,true);}
     pack=null;cache={};modelQuality=null;warningAcknowledged=false;
+    referenceImage=null;referenceVisible=false;referenceWarning.hidden=true;
     legacyCached=false;selectedFileName='';drag=null;
     setMode(false);
     partSelect.replaceChildren();partSelect.disabled=true;
@@ -543,6 +629,10 @@
     if(!pack){
       message('Bước 1: chọn file bộ da JSON. Chỉ khi tải đủ 15 mảnh mới bật chế độ da.');
       fileInput.click();
+      return;
+    }
+    if(isSourceOnlyPack(pack)){
+      setMode(true);
       return;
     }
     if(!enabled && (modelQuality?.incomplete || isDraftPack()) && !warningAcknowledged) {
@@ -571,7 +661,7 @@
   $('skinExportAtlas').onclick=()=>exportPNG(true);
   $('skinExportJSON').onclick=()=>download('beast-skin-adjusted-motion.json',
     new Blob([JSON.stringify(current(),null,2)],{type:'application/json'}));
-  showRig.addEventListener('change',()=>{setMode(enabled);draw();});
+  showRig.addEventListener('change',()=>{if(referenceVisible){paintReferenceImage();return;}setMode(enabled);draw();});
   canvas.addEventListener('pointerdown',mouseDown);
   canvas.addEventListener('pointermove',mouseMove);
   canvas.addEventListener('pointerup',mouseUp);
@@ -593,7 +683,14 @@
           'Bấm “Nạp bộ da HD mới” và chọn JSON 362×362 từ gói mới.');
         ready.textContent='Da cũ 72×88 · cần thay';ready.style.color='#ffd49c';
       } else decodePack(remembered).then(()=>{
-      if(modelQuality?.incomplete || isDraftPack()) {
+      if(isSourceOnlyPack(pack)) {
+        setMode(false);
+        toggleIdleReference(!!referenceImage);
+        message(referenceImage ?
+          'Đã mở lại ảnh Idle gốc (không biến dạng). Khớp RUN6 vẫn chỉnh được.' :
+          'Đang lưu model thiếu ảnh Idle chuẩn. Hãy chọn JSON đối chiếu mới.',!referenceImage);
+        ready.textContent='Idle gốc · chưa skin RUN6';
+      } else if(modelQuality?.incomplete || isDraftPack()) {
         setMode(false);
         message(modelQuality?.incomplete ?
           'Đã tìm thấy model cũ trên máy. '+modelWarning() :
