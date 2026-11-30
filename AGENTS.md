@@ -111,3 +111,9 @@ Owner requires any authorized AI (ChatGPT, Codex, other GitHub agents) to create
 - Drag mode Pose edits actual selected frame joint positions, preserves right/left identity and contact toes; art-offset mode adjusts per-frame `skinParts` without modifying skeleton. Exports PNG 80×80, atlas and JSON. Studio save/undo/library is reused.
 - The current PRIVATE 15-part Idle cutout pack is **ART FAIL / unapproved** due missing hidden body surfaces. The dragger is an owner correction tool, NOT an auto-vectorizer, full IK solver, finished sprite, or gameplay release.
 - When updating published editor, preserve the approved Physics V2 PCK and require exact live HTML + skin script markers and independent terminal Pages deploy. See `docs/checkpoints/2026-11-30-00000058-skin-adjust-drag-on-art.md`.
+
+## Skin editor loading and section ordering (2026-11-30)
+- PUBLIC `skin-adjust.js` must not enable skin mode or fade bones until **all** images in the user-local pack are decoded. User screenshot showed a local file picked, blank part selector and no rendered character while xương was dimmed. Show status/readiness/errors in CENTER beside canvas and ensure full Canvas2D painting from decoded parts (not nested SVG data URI previews).
+- Right sidebar order MUST be 04 skeleton, 05 selected joint, 05B depth, 06 reference, 07 skin parts, 08 export. Skin loader is a distinct quickstart bar near the canvas; toggling the mode scrolls the independent right panel to 07.
+- Preserve local-only private pack art, anatomical R/L, contact/toe/world rig, existing Studio save and export functionality. Current draft pack still lacks occluded surfaces and has no owner visual signoff; only source/HTTP gates PASS.
+- See cp00000059 and actual Pages #46400559236 / live marker verifier #46400609891. Owner autocheck:false; no engine/art tests claimed.
