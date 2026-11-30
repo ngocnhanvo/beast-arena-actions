@@ -371,9 +371,11 @@ header{flex:0 0 auto;padding:10px 18px}
   <div class="field"><label for="skinPartSelect">Chọn mảnh cần kéo</label><select id="skinPartSelect" disabled><option value="">Chưa tải bộ da</option></select></div>
   <div class="field"><label for="skinPartRotate">Xoay mảnh da <span id="skinRotationValue">0°</span></label><input id="skinPartRotate" type="range" min="-180" max="180" value="0" step="1"></div>
   <div class="field"><label for="skinPartScale">Kích thước mảnh da <span id="skinScaleValue">1.00×</span></label><input id="skinPartScale" type="range" min="0.5" max="1.8" value="1" step=".05"></div>
+  <label class="checkbox" id="skinFullPreviewWrap" hidden><input id="skinFullPreview" type="checkbox"> Hiện đủ 15 mảnh (gồm cả phần bị che) — dùng để xem hình thể nháp khi chưa kéo</label>
   <label class="checkbox"><input id="skinShowRig" type="checkbox" checked> Hiện xương chồng lên da để đối chiếu</label>
   <div class="buttons"><button id="skinResetPart" type="button">Đặt lại mảnh</button><button id="skinExportPNG" type="button">PNG frame 80×80</button></div>
   <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON khung xương đã chỉnh</button></div>
+  <p class="hint">Ở Idle art-first V2, <b>chưa kéo</b> sẽ giữ ảnh gốc từng pixel; khi <b>dịch khớp hoặc dịch mảnh</b>, công cụ lấy da đầy đủ của cả 15 mảnh, không dùng lại mảnh bị cắt. Tắt/mở “Hiện đủ 15 mảnh” để đối chiếu phần hình thể đang nháp, chưa duyệt. Không tạo RUN6.</p>
   <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó; những điều chỉnh này đi theo <b>JSON khung xương</b>, không tự ghi vào file pack da gốc. Art đang chờ chủ dự án duyệt.</p>
  </section>
  <section>

@@ -126,6 +126,15 @@ assert.ok(src.includes('doc.frames.length===1'));
 assert.ok(src.includes('skinOpenIdleWorkspace'));
 assert.ok(src.includes('isModelScopedPack(pack)?1/sourceScale():ratio'));
 console.log('SKIN_ART_FIRST_IDLE_SINGLE_FRAME_GUARD_PASS');
+assert.throws(()=>validatePack({...sample,skinCompatibility:'ART_FIRST_IDLE_V1',
+  artSurfaceMode:'REST_EXACT_FULL_WHEN_MOVED'}),/Idle art-first phải có đủ 15 mảnh/);
+assert.ok(src.includes('function useFullIdleGeometry(frame,doc)'),
+  'Missing complete-art layer switch on real Idle changes');
+assert.ok(src.includes('const asset=imageForPart(id,frame,doc,index)'),
+  'Source preview and PNG exporter must share one layer decision');
+assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)'),
+  'Pointer alpha mask must use same art layer as preview');
+console.log('SKIN_ART_FIRST_IDLE_FULL_SURFACES_WHEN_MOVED_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 

@@ -24,6 +24,8 @@
   const scale = $('skinPartScale');
   const toggle = $('skinModeToggle');
   const showRig = $('skinShowRig');
+  const fullPreview = $('skinFullPreview');
+  const fullPreviewWrap = $('skinFullPreviewWrap');
   const size = 80;
   const labelById = {
     head:'Đầu',torso:'Thân',shorts:'Quần',
@@ -95,7 +97,9 @@
       w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
-        isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame · NHÁP.':
+        isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame'+
+          (pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED'?
+            ' · Da kín khi kéo · NHÁP.':' · NHÁP.'):
         isPoseAwarePack(pack)?' · 15 lớp x 6 frame RUN6 · NHÁP.':
         isSourceOnlyPack(pack)?' · Chỉ ảnh Idle gốc, CHƯA có da RUN6.':
         isDraftPack()?' · Bản nháp, chưa duyệt.':'');
@@ -190,6 +194,9 @@
         'rightThigh','rightShin','rightFoot'];
       if(keys.length!==15||ids.some(id=>!value.parts[id]))
         throw Error('Idle art-first phải có đủ 15 mảnh đúng danh tính cơ thể');
+      if(value.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED' &&
+          keys.some(id=>!isSafeImage(value.parts[id].fullImage)))
+        throw Error('Bộ da Idle hoàn chỉnh thiếu ảnh phần cơ thể bị che');
       if(typeof value.workspaceFrameId!=='string' ||
           !/^[A-Za-z0-9_-]{1,100}$/.test(value.workspaceFrameId) ||
           typeof value.modelId!=='string' ||
@@ -275,7 +282,23 @@
             pixels:cx.getImageData(0,0,layer.width,layer.height).data};
         }));
       }
-      return [id,{img,pixels:data,width:c.width,height:c.height,frames}];
+      let full=null;
+      if(isArtFirstIdlePack(incoming) && part.fullImage) {
+        const fullImg=new Image();fullImg.src=part.fullImage;
+        try { await fullImg.decode(); }
+        catch(err) { throw Error('Không đọc được da đầy đủ của '+id); }
+        if(fullImg.naturalWidth!==incoming.canvas[0] ||
+           fullImg.naturalHeight!==incoming.canvas[1])
+          throw Error('Da đầy đủ '+id+' sai kích thước so với Idle gốc');
+        const fc=document.createElement('canvas');
+        fc.width=incoming.canvas[0];fc.height=incoming.canvas[1];
+        const fx=fc.getContext('2d',{willReadFrequently:true});
+        if(!fx)throw Error('Không tạo được canvas giải mã da đầy đủ');
+        fx.drawImage(fullImg,0,0);
+        full={img:fullImg,pixels:fx.getImageData(0,0,fc.width,fc.height).data,
+          width:fc.width,height:fc.height};
+      }
+      return [id,{img,pixels:data,width:c.width,height:c.height,frames,full}];
     }));
     // Never expose an empty selection or half-loaded model to the editor.
     const rebuilt=Object.fromEntries(decoded);
@@ -290,6 +313,9 @@
       }
     }
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
+    fullPreview.checked=false;
+    fullPreviewWrap.hidden=!(isArtFirstIdlePack(pack) &&
+      pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED');
     referenceImage=decodedReference;referenceVisible=false;legacyCached=false;
     referenceWarning.hidden=!isSourceOnlyPack(incoming);
     updateModelIdentity();
@@ -436,6 +462,30 @@
     }
     return output;
   }
+  // Neutral Idle is ALWAYS identical to its approved source at rest.
+  // Edited bones use the complete separately painted surface rather than
+  // the old source-visible cutouts. This does NOT constitute art approval.
+  function useFullIdleGeometry(frame,doc) {
+    if(!isArtFirstIdlePack(pack) ||
+       pack.artSurfaceMode!=='REST_EXACT_FULL_WHEN_MOVED')return false;
+    if(fullPreview.checked)return true;
+    const scale=sourceScale();
+    const shifted=Object.entries(pack.restJoints).some(([id,rest])=>{
+      const now=frame.positions[id];
+      return !now || Math.hypot(now[0]-rest[0]/scale,
+        now[1]-rest[1]/scale)>0.15;
+    });
+    if(shifted)return true;
+    const edits=frame.skinPartModels?.[activePackKey()] || {};
+    return Object.values(edits).some(a=>Math.abs(Number(a.dx)||0)>0.05 ||
+      Math.abs(Number(a.dy)||0)>0.05 ||
+      Math.abs(Number(a.rotation)||0)>0.05 ||
+      Math.abs((Number(a.scale)||1)-1)>0.005);
+  }
+  function imageForPart(id,frame,doc,index=doc.frames.indexOf(frame)) {
+    const item=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
+    return item?.full && useFullIdleGeometry(frame,doc)?item.full:item;
+  }
   function paintParts(frame,doc) {
     const ctx=paint.getContext('2d');
     if(!ctx)throw Error('Trình duyệt không hỗ trợ Canvas2D');
@@ -443,7 +493,7 @@
     ctx.clearRect(0,0,80,80);
     const index=doc.frames.indexOf(frame);
     for(const {id,t} of ordered(frame,doc,index)){
-      const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
+      const asset=imageForPart(id,frame,doc,index);
       if(!asset)continue;
       ctx.save();
       applyPartTransform(ctx,t);
@@ -512,8 +562,8 @@
   function selectAt(p,frame,doc) {
     const list=ordered(frame,doc).reverse();
     for(const e of list){
-      const src=inversePoint(p,e.t),im=isPoseAwarePack(pack)?
-        cache[e.id]?.frames?.[doc.frames.indexOf(frame)]:cache[e.id];
+      const src=inversePoint(p,e.t);
+      const im=imageForPart(e.id,frame,doc);
       if(!im)continue;
       const ix=Math.floor(src[0]),iy=Math.floor(src[1]);
       if(ix<0||iy<0||ix>=im.width||iy>=im.height)continue;
@@ -676,7 +726,7 @@
     const ctx=c.getContext('2d');ctx.scale(px/80,px/80);
     for(const item of ordered(frame,doc,index)) {
       const {t,id}=item;
-      const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
+      const asset=imageForPart(id,frame,doc,index);
       if(!asset)throw Error('Chưa có da frame '+(index+1)+': '+id);
       ctx.save();
       applyPartTransform(ctx,t);
@@ -773,6 +823,7 @@
     try{localStorage.removeItem(PACK_KEY);}
     catch(err){return message('Không thể gỡ model đã lưu: '+err.message,true);}
     pack=null;cache={};modelQuality=null;warningAcknowledged=false;
+    fullPreview.checked=false;fullPreviewWrap.hidden=true;
     referenceImage=null;referenceVisible=false;referenceWarning.hidden=true;
     legacyCached=false;selectedFileName='';drag=null;
     setMode(false);
@@ -819,6 +870,12 @@
   $('skinExportAtlas').onclick=()=>exportPNG(true);
   $('skinExportJSON').onclick=()=>download('beast-skin-adjusted-motion.json',
     new Blob([JSON.stringify(current(),null,2)],{type:'application/json'}));
+  fullPreview.addEventListener('change',()=>{
+    draw();
+    if(isArtFirstIdlePack(pack))message(fullPreview.checked?
+      'Đang xem đầy đủ 15 bề mặt ở tư thế Idle để kiểm tra phần da ẩn (NHÁP).' :
+      'Đã về bề mặt gốc chuẩn Idle; khi kéo khớp, Studio tự dùng da đầy đủ.');
+  });
   showRig.addEventListener('change',()=>{if(referenceVisible){paintReferenceImage();return;}setMode(enabled);draw();});
   canvas.addEventListener('pointerdown',mouseDown);
   canvas.addEventListener('pointermove',mouseMove);
