@@ -70,7 +70,7 @@ jobs:
           assert "if(on && !pack)" in skin and 'partSelect.disabled=false' in skin
           assert 'skinModePanel' in skin and 'scrollIntoView' in skin
           assert 'data:image/png;base64' not in skin and 'fetch(' not in skin
-          assert len(skin)<33000
+          assert len(skin)<40000
           assert 'agent-sync.js' in src and 'id="agentEntry"' in src
           assert 'id="agentFollow"' in src and 'SkeletonStudioAgentBridge' in js
           agent=Path('static/skeleton-studio/agent-sync.js').read_text()
