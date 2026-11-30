@@ -40,4 +40,30 @@ if(process.env.SKIN_PACK_LOCAL_PATH) {
   assert.equal(validatePack(userPack),true,'User-provided 15-part pack validation must pass');
   console.log('SKIN_PACK_USER_SOURCE_PASS parts='+Object.keys(userPack.parts).length);
 }
+// This is NOT a visual test: it only prevents an incomplete source mask from
+// silently being accepted as a usable finished limb. Synthetic PUBLIC pixels.
+const qualityStart=src.indexOf('  function inspectModelCompleteness(decoded) {');
+const qualityEnd=src.indexOf('  function modelWarning() {',qualityStart);
+assert.ok(qualityStart>=0 && qualityEnd>qualityStart,'Missing model completeness gate');
+const inspectModelCompleteness = new Function(
+  src.slice(qualityStart,qualityEnd)+'\nreturn inspectModelCompleteness;'
+)();
+const withOpaquePixels = count => {
+  const pixels=new Uint8ClampedArray(80*80*4);
+  for(let i=0;i<count;i++)pixels[i*4+3]=255;
+  return {pixels};
+};
+const incomplete=inspectModelCompleteness({
+  head:withOpaquePixels(5),leftShin:withOpaquePixels(4),
+  rightShin:withOpaquePixels(5),leftUpper:withOpaquePixels(108)
+});
+assert.equal(incomplete.incomplete,true);
+assert.deepEqual(incomplete.sparse.map(x=>x.id),['leftShin','rightShin']);
+const complete=inspectModelCompleteness({
+  leftShin:withOpaquePixels(75),rightFore:withOpaquePixels(80)
+});
+assert.equal(complete.incomplete,false);
+assert.equal(complete.sparse.length,0);
+console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
+
 console.log('SKIN_PACK_VALIDATOR_REGRESSION_PASS');
