@@ -172,6 +172,9 @@
         throw Error('Bộ phận không hợp lệ: '+id);
     }
     if(value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2') {
+      if(value.modelId!==undefined && (typeof value.modelId!=='string' ||
+          !/^[A-Za-z0-9_-]{1,100}$/.test(value.modelId)))
+        throw Error('ID bộ da không hợp lệ');
       if(!Array.isArray(value.frameRestJoints) || value.frameRestJoints.length!==6 ||
           !Array.isArray(value.frameIds) || value.frameIds.length!==6)
         throw Error('Pack RUN6 thiếu điểm neo riêng cho đủ sáu frame');
@@ -292,8 +295,9 @@
     } else if(isDraftPack()) {
       toggle.textContent=isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
       message(isPoseAwarePack(pack)?
-        'Đã nạp đúng 15 lớp da x 6 frame. Bấm 🎨 Xem da RUN6 (nháp) '+
-        'để kéo từng khớp; chưa phải art được duyệt.' :
+        'Đã nạp đủ 15 lớp x 6 frame. Mỗi model giữ hiệu chỉnh da riêng; '+
+        'kéo chân/tay không làm phình chiều ngang. Bấm 🎨 Xem da RUN6 (nháp) '+
+        'để kiểm tra, art chưa được duyệt.' :
         'Đã nạp '+decoded.length+
         ' mảnh nguồn HD, nhưng hình thể/khớp chưa được chủ dự án duyệt. '+
         'Giữ xương; bấm ⚠ Xem da HD (nháp) nếu muốn tự kiểm tra.');
@@ -302,10 +306,31 @@
     }
     draw();
   }
+  // A correction from a previous V4/Idle pack must never distort newly
+  // imported V5 art. Persist pose-aware corrections under this pack's key;
+  // legacy non-pose packs continue using their old skinParts entries.
+  const activePackKey = () => String(pack?.modelId || pack?.status || 'run6-v2');
   function partAdjust(frame,id) {
-    const a=frame.skinParts?.[id] || {};
+    const a=isPoseAwarePack(pack) ?
+      frame.skinPartModels?.[activePackKey()]?.[id] || {} : frame.skinParts?.[id] || {};
     return {dx:Number(a.dx)||0,dy:Number(a.dy)||0,
       rotation:Number(a.rotation)||0,scale:Number(a.scale)||1};
+  }
+  function savePartAdjust(frame,id,a) {
+    if(isPoseAwarePack(pack)) {
+      frame.skinPartModels ||= {};
+      frame.skinPartModels[activePackKey()] ||= {};
+      frame.skinPartModels[activePackKey()][id]=a;
+    } else {
+      frame.skinParts ||= {};
+      frame.skinParts[id]=a;
+    }
+  }
+  function clearPartAdjust(frame,id) {
+    if(isPoseAwarePack(pack)) {
+      const edits=frame.skinPartModels?.[activePackKey()];
+      if(edits)delete edits[id];
+    } else if(frame.skinParts)delete frame.skinParts[id];
   }
   function transform(id,frame,doc,index=doc.frames.indexOf(frame)) {
     const def=pack.parts[id], rest=isPoseAwarePack(pack)?
@@ -313,13 +338,14 @@
     const first=def.bone[0],second=def.bone[1];
     const from=rest[first]; const to=frame.positions[first];
     if(!to)return null;
-    let angle=0,ratio=1/sourceScale();
+    let angle=0,ratio=1/sourceScale(),restAngle=0;
     if(second && rest[second] && frame.positions[second]) {
       const oldVec=[rest[second][0]-from[0],rest[second][1]-from[1]];
       const newVec=[frame.positions[second][0]-to[0],frame.positions[second][1]-to[1]];
       const oldSize=Math.hypot(...oldVec),newSize=Math.hypot(...newVec);
       if(oldSize>0.5 && newSize>0.01){
-        angle=Math.atan2(newVec[1],newVec[0])-Math.atan2(oldVec[1],oldVec[0]);
+        restAngle=Math.atan2(oldVec[1],oldVec[0]);
+        angle=Math.atan2(newVec[1],newVec[0])-restAngle;
         // Hi-res (e.g. 362px) needs < 0.25 for the exact 80px viewport.
         ratio=clamp(newSize/oldSize,sourceScale()>1?0.035:0.25,3.5);
       }
@@ -329,17 +355,28 @@
         Math.atan2(rest.head[1]-rest.neck[1],rest.head[0]-rest.neck[0]);
     }
     const a=partAdjust(frame,id);
+    // For pose-aware art, stretch along bone length while preserving
+    // its anatomical thickness. No more globally fattening shins/arms.
+    const crossRatio=(isPoseAwarePack(pack)?1/sourceScale():ratio)*a.scale;
     return {from,to,angle:angle+a.rotation*Math.PI/180,ratio:ratio*a.scale,
-      dx:a.dx,dy:a.dy,z:def.z};
+      crossRatio,restAngle,dx:a.dx,dy:a.dy,z:def.z};
   }
-  function directMatrix(t) {
-    return 'translate('+(t.to[0]+t.dx)+' '+(t.to[1]+t.dy)+') rotate('+(
-      t.angle*180/Math.PI)+') scale('+t.ratio+') translate('+(-t.from[0])+' '+(-t.from[1])+')';
+  function applyPartTransform(ctx,t) {
+    ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
+    ctx.rotate(t.angle);
+    ctx.rotate(t.restAngle);
+    ctx.scale(t.ratio,t.crossRatio);
+    ctx.rotate(-t.restAngle);
+    ctx.translate(-t.from[0],-t.from[1]);
   }
   function inversePoint(p,t) {
     const x=p[0]-t.to[0]-t.dx,y=p[1]-t.to[1]-t.dy;
-    const c=Math.cos(t.angle),s=Math.sin(t.angle),a=t.ratio||1;
-    return [t.from[0]+(c*x+s*y)/a,t.from[1]+(-s*x+c*y)/a];
+    const c=Math.cos(t.angle),s=Math.sin(t.angle);
+    const alongX=c*x+s*y,alongY=-s*x+c*y;
+    const cr=Math.cos(t.restAngle),sr=Math.sin(t.restAngle);
+    const u=(cr*alongX+sr*alongY)/(t.ratio||1);
+    const v=(-sr*alongX+cr*alongY)/(t.crossRatio||1);
+    return [t.from[0]+cr*u-sr*v,t.from[1]+sr*u+cr*v];
   }
   function ordered(frame,doc,index=doc.frames.indexOf(frame)) {
     return Object.keys(pack.parts).map((id,i)=>{
@@ -377,10 +414,7 @@
       const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
       if(!asset)continue;
       ctx.save();
-      ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
-      ctx.rotate(t.angle);
-      ctx.scale(t.ratio,t.ratio);
-      ctx.translate(-t.from[0],-t.from[1]);
+      applyPartTransform(ctx,t);
       ctx.drawImage(asset.img,0,0,pack.canvas[0],pack.canvas[1]);
       ctx.restore();
     }
@@ -477,9 +511,9 @@
     const d=state.doc, f=info(d);
     const delta=[round(p[0]-state.start[0]),round(p[1]-state.start[1])];
     if(state.mode==='art') {
-      f.skinParts ||= {};
       const old=partAdjust(state.baseFrame,state.id);
-      f.skinParts[state.id]={...old,dx:round(old.dx+delta[0]),dy:round(old.dy+delta[1])};
+      savePartAdjust(f,state.id,
+        {...old,dx:round(old.dx+delta[0]),dy:round(old.dy+delta[1])});
     }else {
       const targets=targetFor(state.id,f,d);
       if(!targets || !targets.keys.length)return false;
@@ -501,11 +535,14 @@
   function mouseDown(e) {
     if(!enabled || !pack || e.button!==0 || drag)return;
     const base=current(),frame=info(base),p=point(e);
-    let target=selectAt(p,frame,base);
-    if(!target && pack.parts[selected]){
+    // If owner chose a particular limb in dropdown, its yellow pivot wins
+    // against an unrelated front-overlapping shorts/arm mask.
+    let target=null;
+    if(pack.parts[selected]){
       const t=transform(selected,frame,base);
       if(t && Math.hypot(p[0]-t.to[0]-t.dx,p[1]-t.to[1]-t.dy)<3)target=selected;
     }
+    if(!target)target=selectAt(p,frame,base);
     if(!target || !pack.parts[target])return;
     selected=target;partSelect.value=target;
     const mode=modeSelect.value;
@@ -578,11 +615,10 @@
   function partChange(k,value) {
     if(!pack||!pack.parts[selected])return;
     const doc=current(),frame=info(doc);
-    frame.skinParts ||= {};
     const a=partAdjust(frame,selected);
     if(k==='rotation')a.rotation=Number(value);
     if(k==='scale')a.scale=Number(value);
-    frame.skinParts[selected]=a;
+    savePartAdjust(frame,selected,a);
     doc.review='POSES_NOT_YET_OWNER_APPROVED';
     commit(doc);
   }
@@ -602,9 +638,7 @@
       const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
       if(!asset)throw Error('Chưa có da frame '+(index+1)+': '+id);
       ctx.save();
-      ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
-      ctx.rotate(t.angle);ctx.scale(t.ratio,t.ratio);
-      ctx.translate(-t.from[0],-t.from[1]);
+      applyPartTransform(ctx,t);
       ctx.drawImage(asset.img,0,0,pack.canvas[0],pack.canvas[1]);
       ctx.restore();
     }
@@ -727,7 +761,7 @@
   scale.addEventListener('change',()=>partChange('scale',scale.value));
   $('skinResetPart').onclick=()=>{
     const doc=current(),f=info(doc);
-    if(f.skinParts)delete f.skinParts[selected];
+    clearPartAdjust(f,selected);
     commit(doc);
   };
   $('skinExportPNG').onclick=()=>exportPNG(false);

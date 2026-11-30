@@ -360,7 +360,7 @@ header{flex:0 0 auto;padding:10px 18px}
  </section>
  <section id="skinModePanel" class="skin-lab-panel">
   <h2>07 / Chỉnh từng mảnh da (sau khi tải model)</h2>
-<p>Chọn <b>mảnh tay/chân</b> trong danh sách, sau đó kéo ngay trên nhân vật. Nạp file model tại thanh <b>Chỉnh hình da</b> bên cạnh canvas.</p>
+<p>Chọn <b>mảnh tay/chân</b> trong danh sách rồi kéo <b>vòng tròn vàng tại khớp đang chọn</b> trên nhân vật. Đổi giữa “Sửa tư thế” và “Căn da” ngay dưới đây. Bộ da RUN6 lưu hiệu chỉnh riêng cho mỗi model, không kéo giãn độ dày cẳng tay/cẳng chân.</p>
   <div class="field"><label for="skinEditMode">Cách kéo</label>
    <select id="skinEditMode">
     <option value="pose">Sửa tư thế — chuyển khớp theo tay/chân</option>
@@ -372,8 +372,8 @@ header{flex:0 0 auto;padding:10px 18px}
   <div class="field"><label for="skinPartScale">Kích thước mảnh da <span id="skinScaleValue">1.00×</span></label><input id="skinPartScale" type="range" min="0.5" max="1.8" value="1" step=".05"></div>
   <label class="checkbox"><input id="skinShowRig" type="checkbox" checked> Hiện xương chồng lên da để đối chiếu</label>
   <div class="buttons"><button id="skinResetPart" type="button">Đặt lại mảnh</button><button id="skinExportPNG" type="button">PNG frame 80×80</button></div>
-  <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON đã chỉnh</button></div>
-  <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó. Art đang chờ chủ dự án duyệt.</p>
+  <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON khung xương đã chỉnh</button></div>
+  <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó; những điều chỉnh này đi theo <b>JSON khung xương</b>, không tự ghi vào file pack da gốc. Art đang chờ chủ dự án duyệt.</p>
  </section>
  <section>
   <h2>08 / Xuất và nhập thiết kế</h2>

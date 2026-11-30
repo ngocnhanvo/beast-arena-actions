@@ -109,6 +109,12 @@ assert.throws(()=>validatePack({...sample,skinCompatibility:'POSE_AWARE_RIG_PART
 assert.ok(src.includes('pack.frameRestJoints[index]'),'Missing per-frame rest joints');
 assert.ok(src.includes('cache[id]?.frames?.[index]'),'Missing per-frame image lookup');
 console.log('SKIN_POSE_AWARE_SIX_FRAME_PACK_SUPPORT_PASS');
+assert.ok(src.includes('function savePartAdjust(frame,id,a)'),'Missing model-scoped art edit');
+assert.ok(src.includes('frame.skinPartModels?.[activePackKey()]?.[id]'),'Old model adjustments must not leak');
+assert.ok(src.includes('function applyPartTransform(ctx,t)'),'Missing shared width-locked Canvas matrix');
+assert.ok(src.includes('ctx.scale(t.ratio,t.crossRatio)'),'Bone stretch must preserve limb thickness');
+assert.ok(src.includes('if(!target)target=selectAt(p,frame,base)'),'Selected joint handle must win');
+console.log('SKIN_MODEL_SCOPED_WIDTH_LOCKED_EDIT_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
