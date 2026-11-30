@@ -42,11 +42,15 @@ jobs:
                           assert 'motion-workshop.js' in text and 'function setBaseFromCurrent(runAfter)' in text, 'POSE_STUDIO_CUSTOM_BASE_NOT_LIVE'
                           assert 'function bakeClip()' in text and 'function commitFrameIfDirty()' in text, 'POSE_STUDIO_BAKE_FRAMES_NOT_LIVE'
                           assert 'byId("playFromCurrent")' in text and 'byId("saveFrame")' in text and 'byId("clearFrame")' in text, 'POSE_STUDIO_FRAME_UI_NOT_LIVE'
+                          assert 'id="handRight"' in text and 'id="handLeft"' in text and 'function makeHandVariant(wrist,side,dir,style)' in text, 'POSE_STUDIO_HAND_PRESETS_NOT_LIVE'
+                          assert 'hands:normalizeHands(currentHands)' in text and 'changeHand("left",hands.left)' in text, 'POSE_STUDIO_HAND_KEYFRAMES_NOT_LIVE'
+                          assert 'for(let k=-1;k<=1;k++)ball(wrist' not in text, 'POSE_STUDIO_OLD_FINGER_BUMPS_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')
                           assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
                           assert 'fetch(' not in text and 'data:image/' not in text, 'POSE_STUDIO_MOTION_SOURCE_UNSAFE'
+                          assert 'HAND_STYLES=Object.freeze([' in text and 'export function normalizeHands(raw)' in text and 'out.hands=normalizeHands(' in text, 'POSE_STUDIO_HAND_MATH_NOT_LIVE'
                       elif name=='editor':
                           text=body.decode('utf-8')
                           assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'

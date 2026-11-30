@@ -138,6 +138,10 @@ jobs:
           motion=Path('static/pose-studio/motion-workshop.js').read_text()
           assert 'export function applyMotionDelta' in motion and 'export function clipPoseAt' in motion
           assert 'export function readClips' in motion and len(motion)<8000
+          assert 'HAND_STYLES=Object.freeze([' in motion and 'export function normalizeHands(raw)' in motion and 'out.hands=normalizeHands(' in motion, 'POSE_STUDIO_HANDS_MATH_MISSING'
+          assert 'id="handRight"' in pose and 'id="handLeft"' in pose and 'function makeHandVariant(wrist,side,dir,style)' in pose, 'POSE_STUDIO_HANDS_UI_MISSING'
+          assert 'for(const style of HAND_STYLES)handVariants[side][style]' in pose and 'hands:normalizeHands(currentHands)' in pose and 'changeHand("right",hands.right)' in pose, 'POSE_STUDIO_HANDS_PERSISTENCE_MISSING'
+          assert 'for(let k=-1;k<=1;k++)ball(wrist' not in pose, 'POSE_STUDIO_LEGACY_KNUCKLES_PRESENT'
           assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')

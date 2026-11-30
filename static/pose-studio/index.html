@@ -93,6 +93,15 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
 <div class="sep"></div>
 <button id="resetJoint" class="wide">Đưa khớp về T-pose</button></section>
+<section class="group" id="handPresetPanel">
+<h2>5. Thư viện kiểu bàn tay</h2>
+<p class="hint">Mỗi tay chọn riêng. Nắm đấm nay có khối gọn rõ ràng, không còn các cục ngón tay lồi. Đổi tay ngay tại frame Bake để lưu dạng tay khác.</p>
+<label for="handRight">Tay phải</label>
+<select id="handRight"><option value="fist">Nắm đấm ✊</option><option value="palm">Chưởng · tay mở</option><option value="chop">Chặt · cạnh tay</option><option value="claw">Móc · vuốt</option><option value="point">Trỏ</option><option value="relax">Thả lỏng</option></select>
+<label for="handLeft">Tay trái</label>
+<select id="handLeft"><option value="fist">Nắm đấm ✊</option><option value="palm">Chưởng · tay mở</option><option value="chop">Chặt · cạnh tay</option><option value="claw">Móc · vuốt</option><option value="point">Trỏ</option><option value="relax">Thả lỏng</option></select>
+<p id="handStatus" class="frame-hint" aria-live="polite">Mặc định hai tay nắm đấm. Đổi trước khi Đặt pose làm gốc hoặc chỉnh riêng trong từng frame Bake.</p>
+</section>
 <section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Bật <b>Giới hạn khớp tự nhiên</b> để chặn bẻ ngược; tắt để xoay tự do.</p><p>4. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p>
 <div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Nhân vật 3D được dựng bằng hình học gốc mới; tỉ lệ và bảng màu dựa theo phong cách Base Idle, không nhúng pixel/tài nguyên PRIVATE. Đây là concept chưa được duyệt.</p></section>
 </aside></div>
@@ -100,7 +109,8 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { POSE_SCHEMA_V2,MOTIONS,FRAME_SIZES,copyPose,cleanPose,applyMotionDelta,frameAt,clipPoseAt,readClips } from "./motion-workshop.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { POSE_SCHEMA_V2,MOTIONS,FRAME_SIZES,HAND_STYLES,normalizeHands,copyPose,cleanPose,applyMotionDelta,frameAt,clipPoseAt,readClips } from "./motion-workshop.js";
 const byId=(id)=>document.getElementById(id);
 const viewport=byId("view"), status=byId("status");
 const scene=new THREE.Scene();
@@ -175,6 +185,62 @@ for(const dir of [-1,1]){
  ball(head,.18,skin,[dir*.505,.28,.06],"head",.58,.80,.39);
  ball(head,.09,skinInner,[dir*.552,.28,.118],"head",.40,.60,.22);
 }
+
+// Original browser-only hand mesh library: identical wrist pivots and symmetric side signs.
+// The fist is one rounded mitten with one integrated thumb; no floating knuckle beads.
+const handVariants={right:Object.create(null),left:Object.create(null)};
+const currentHands={right:"fist",left:"fist"};
+function handBlock(parent,l,h,d,r,position,owner){
+ return art(parent,new RoundedBoxGeometry(l,h,d,4,r),skin,position,0,owner);
+}
+function handDigit(parent,dir,length,radius,position,tilt,owner){
+ return capsule(parent,length,radius,skin,position,-dir*Math.PI/2+tilt,owner);
+}
+function makeHandVariant(wrist,side,dir,style){
+ const g=new THREE.Group();g.name=side+"-"+style;wrist.add(g);
+ const id=side+"Wrist";
+ if(style==="fist"){
+  handBlock(g,.390,.315,.285,.082,[dir*.17,0,0],id);
+  ball(g,.079,skin,[dir*.095,-.108,.13],id,1.06,.75,.82);
+ }else if(style==="palm"){
+  handBlock(g,.290,.295,.140,.055,[dir*.145,0,0],id);
+  [.225,.280,.265,.205].forEach((len,i)=>{
+   handDigit(g,dir,len,.037,[dir*(.31+len*.42),(i-1.5)*.079,0],0,id);
+  });
+  handDigit(g,dir,.184,.059,[dir*.11,-.167,.065],-dir*.59,id);
+ }else if(style==="chop"){
+  // Tight fingers share one beveled long blade surface, unlike spread palm.
+  handBlock(g,.505,.205,.118,.043,[dir*.244,.025,0],id);
+  ball(g,.065,skin,[dir*.124,-.106,.072],id,1.00,.70,.82);
+ }else if(style==="claw"){
+  handBlock(g,.274,.276,.155,.055,[dir*.145,0,0],id);
+  for(let i=0;i<4;i++){
+   const y=(i-1.5)*.074;
+   handDigit(g,dir,.169,.043,[dir*.333,y,0],0,id);
+   handDigit(g,dir,.147,.039,[dir*.447,y-.064,.01],-dir*.77,id);
+  }
+  ball(g,.071,skin,[dir*.100,-.142,.083],id,1,.84,.85);
+ }else if(style==="point"){
+  handBlock(g,.302,.290,.230,.071,[dir*.145,-.017,0],id);
+  handDigit(g,dir,.324,.047,[dir*.416,.096,.03],0,id);
+  ball(g,.068,skin,[dir*.095,-.116,.115],id,.95,.80,.85);
+ }else if(style==="relax"){
+  handBlock(g,.268,.261,.133,.054,[dir*.144,-.02,0],id);
+  [.190,.232,.211,.173].forEach((len,i)=>{
+   handDigit(g,dir,len,.037,[dir*(.307+len*.37),(i-1.5)*.074-.023,0],-dir*(.25+i*.085),id);
+  });
+  ball(g,.066,skin,[dir*.11,-.139,.077],id,1,.82,.84);
+ }
+ g.visible=style==="fist";
+ return g;
+}
+function changeHand(side,style){
+ if(!HAND_STYLES.includes(style))return false;
+ currentHands[side]=style;
+ for(const [key,mesh] of Object.entries(handVariants[side]))mesh.visible=key===style;
+ byId(side==="right"?"handRight":"handLeft").value=style;
+ return true;
+}
 for(const side of ["right","left"]){
  const dir=side==="right"?-1:1;
  const shoulder=bone(side+"Shoulder",spine,dir*.46,.75,.015);
@@ -184,9 +250,7 @@ for(const side of ["right","left"]){
  ball(elbow,.162,skin,[0,0,0],side+"Elbow");
  capsule(elbow,.46,.148,skin,[dir*.23,0,0],-dir*Math.PI/2,side+"Elbow");
  const wrist=bone(side+"Wrist",elbow,dir*.46,0,0);
- ball(wrist,.157,skin,[dir*.10,0,.015],side+"Wrist",1.12,1.01,.96);
- // Soft simple knuckles, no gloves/accessories.
- for(let k=-1;k<=1;k++)ball(wrist,.065,skin,[dir*.222,.047,k*.077],side+"Wrist",.80,.85,.90);
+ for(const style of HAND_STYLES)handVariants[side][style]=makeHandVariant(wrist,side,dir,style);
  const hip=bone(side+"Hip",root,dir*.235,-.04,0);
  capsule(hip,.40,.227,shorts,[0,-.13,0],0,side+"Hip");
  capsule(hip,.65,.214,skin,[0,-.35,0],0,side+"Hip");
@@ -384,12 +448,14 @@ const jointNames=Object.keys(joints);
 function grabPose(){
  const bones=Object.create(null);
  for(const [id,joint] of Object.entries(joints))bones[id]=[joint.rotation.x,joint.rotation.y,joint.rotation.z].map(v=>THREE.MathUtils.radToDeg(v));
- return {bones,rootY:root.position.y,spineScale:spine.scale.toArray()};
+ return {bones,rootY:root.position.y,spineScale:spine.scale.toArray(),hands:normalizeHands(currentHands)};
 }
 function restorePose(snapshot,sync=true){
  for(const [id,angles] of Object.entries(snapshot.bones))if(joints[id])setBone(id,...angles);
  root.position.y=snapshot.rootY;
  spine.scale.fromArray(snapshot.spineScale);
+ const hands=normalizeHands(snapshot.hands);
+ changeHand("right",hands.right);changeHand("left",hands.left);
  if(sync)updateSliders();
 }
 function samplePreset(name,t){
@@ -526,12 +592,29 @@ for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).add
  if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
 });
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
+const HAND_LABELS={fist:"Nắm đấm",palm:"Chưởng",chop:"Chặt tay",claw:"Móc/vuốt",point:"Trỏ",relax:"Thả lỏng"};
+for(const [side,id] of [["right","handRight"],["left","handLeft"]]){
+ byId(id).addEventListener("change",e=>{
+  pause();
+  if(!changeHand(side,e.target.value))return;
+  markFrameDirty();
+  byId("handStatus").textContent=(side==="right"?"Tay phải":"Tay trái")+": "+HAND_LABELS[e.target.value]+
+   (currentClip()?" · frame "+(activeFrame+1)+", bấm Lưu sửa frame hoặc chuyển frame để tự lưu.":" · chọn Đặt pose làm gốc để mang kiểu tay này vào động tác.");
+  status.textContent="Đã đổi "+(side==="right"?"tay phải":"tay trái")+" thành "+HAND_LABELS[e.target.value]+".";
+ });
+}
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
 renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener("pointerup",e=>{
  if(userDrag||!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
  const box=renderer.domElement.getBoundingClientRect();mouse.set(((e.clientX-box.left)/box.width)*2-1,-((e.clientY-box.top)/box.height)*2+1);
- ray.setFromCamera(mouse,cam);const hits=ray.intersectObjects(pickMeshes,false);if(hits.length){pause();chooseJoint(hits[0].object.userData.owner);}
+ ray.setFromCamera(mouse,cam);
+ const visibleMeshes=pickMeshes.filter(mesh=>{
+  for(let node=mesh;node;node=node.parent)if(!node.visible)return false;
+  return true;
+ });
+ const hits=ray.intersectObjects(visibleMeshes,false);
+ if(hits.length){pause();chooseJoint(hits[0].object.userData.owner);}
  start=null;
 });
 function viewAt(kind){const positions={front:[0,1.9,6.2],side:[6.2,1.9,0],back:[0,1.9,-6.2]};cam.position.set(...(positions[kind]||[3,2.6,6.4]));orbit.target.set(0,1.5,0);orbit.update();}
@@ -580,7 +663,7 @@ byId("loadFile").addEventListener("change",async e=>{
      throw Error("Góc khớp "+name+" không hợp lệ.");
     bones[name]=angles;
    }
-   const cleaned=cleanPose({...old,bones},jointNames);
+   const cleaned=cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames);
    customBasePose=null;customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
    action="idle";setPhase(0);restorePose(cleaned);
   }
