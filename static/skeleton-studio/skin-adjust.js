@@ -72,8 +72,9 @@
          !isSafeImage(part.image) || !Number.isFinite(part.z))
         throw Error('Bộ phận không hợp lệ: '+id);
     }
-    for (const value of Object.values(value.restJoints)) {
-      if(!Array.isArray(value) || value.length!==2 || !value.every(Number.isFinite))
+    for (const restPoint of Object.values(value.restJoints)) {
+      if(!Array.isArray(restPoint) || restPoint.length!==2 ||
+         !restPoint.every(Number.isFinite))
         throw Error('Sai tọa độ khớp nguồn');
     }
     return true;
