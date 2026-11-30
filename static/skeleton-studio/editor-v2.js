@@ -463,24 +463,51 @@
       root.append(svg('circle',{cx:p[0],cy:p[1],r:12.5,fill:'#e1ebfa','fill-opacity':'.17',
         stroke:'#5e7088','stroke-width':'.45','pointer-events':'none'}));
     }
-    for (const j of data.joints) {
+    // SVG draws later elements above earlier ones. Paint every segment AND its
+    // endpoint in ascending depth. Colors track anatomy, never camera position.
+    const drawingOrder=data.joints.map((j,i)=>({j,i,depth:effectiveBoneLayer(j,f)}))
+      .sort((a,b)=>a.depth-b.depth || a.i-b.i);
+    for (const {j} of drawingOrder) {
+      const p=f.positions[j.id],contact=f.contacts.includes(j.id);
+      if (j.parent) {
+        const from=f.positions[j.parent];
+        root.append(svg('line',{x1:from[0],y1:from[1],x2:p[0],y2:p[1],
+          stroke:'#17263e','stroke-width':'3.3','stroke-linecap':'round',
+          'pointer-events':'none'}));
+        root.append(svg('line',{x1:from[0],y1:from[1],x2:p[0],y2:p[1],
+          stroke:colors[j.side],'stroke-width':'2.1','stroke-linecap':'round',
+          'pointer-events':'none'}));
+      }
+      if (contact) root.append(svg('circle',{cx:p[0],cy:p[1],r:2.8,
+        fill:'none',stroke:'#20a26b','stroke-width':'.8','pointer-events':'none'}));
+      root.append(svg('circle',{cx:p[0],cy:p[1],r:selected===j.id?2.2:1.75,
+        fill:selected===j.id?'#fff':(contact?'#20a26b':colors[j.side]),
+        stroke:'#152437','stroke-width':'.7','pointer-events':'none'}));
+    }
+    // Keep editable hit areas above all visual layers without changing what is seen.
+    // Tap a bone to select its child joint, then change its depth in the inspector.
+    for (const {j} of drawingOrder) {
       if (!j.parent) continue;
       const a=f.positions[j.parent],b=f.positions[j.id];
-      root.append(svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#17263e',
-        'stroke-width':'3.3','stroke-linecap':'round'}));
-      root.append(svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:colors[j.side],
-        'stroke-width':'2.1','stroke-linecap':'round'}));
+      const hit=svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],
+        stroke:'transparent','stroke-width':'3.7','pointer-events':'stroke','data-bone':j.id});
+      const title=svg('title');title.textContent=joint(j.parent).name+' → '+j.name+
+        ' · lớp '+effectiveBoneLayer(j,f);
+      hit.append(title);root.append(hit);
     }
-    for (const j of data.joints) {
-      const p=f.positions[j.id], contact=f.contacts.includes(j.id);
-      if (contact) root.append(svg('circle',{cx:p[0],cy:p[1],r:2.8,fill:'none',
-        stroke:'#20a26b','stroke-width':'.8','pointer-events':'none'}));
-      const node=svg('circle',{cx:p[0],cy:p[1],r: selected===j.id?2.2:1.75,
-        fill:selected===j.id?'#fff':(contact?'#20a26b':colors[j.side]),
-        stroke:'#152437','stroke-width':'.7','data-joint':j.id});
-      const title=svg('title');
-      title.textContent=j.name+' ('+p[0]+', '+p[1]+')'+(contact?' · điểm trụ':'');
-      node.append(title);root.append(node);
+    for (const {j} of drawingOrder) {
+      const p=f.positions[j.id];
+      const grip=svg('circle',{cx:p[0],cy:p[1],r:2.5,fill:'transparent',
+        'pointer-events':'all','data-joint':j.id});
+      const title=svg('title');title.textContent=j.name+' ('+p[0]+', '+p[1]+')'+
+        (f.contacts.includes(j.id)?' · điểm trụ':'');
+      grip.append(title);root.append(grip);
+    }
+    if (f.positions[selected]) {
+      const p=f.positions[selected];
+      root.append(svg('circle',{cx:p[0],cy:p[1],r:3.1,fill:'none',
+        stroke:'#ffffff','stroke-width':'.45','stroke-dasharray':'1 .7',
+        'pointer-events':'none'}));
     }
     return root;
   }
