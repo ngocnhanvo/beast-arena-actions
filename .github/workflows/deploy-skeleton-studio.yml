@@ -149,9 +149,12 @@ jobs:
           assert 'const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll)' in pose and 'const alignment=realPalmWorld.dot(' in pose, 'POSE_STUDIO_PALM_ORIENTATION_VERIFICATION_MISSING'
           assert 'id="selectedPalmControls" hidden' in pose and 'data-selected-palm="up"' in pose and 'data-selected-palm="down"' in pose, 'POSE_STUDIO_SELECTED_WRIST_CONTROLS_MISSING'
           assert 'function updateSelectedPalmStatus()' in pose and 'worldPalm.y' in pose, 'POSE_STUDIO_SELECTED_WRIST_DIRECTION_MISSING'
-          assert 'rightElbow:{x:[0,0],y:[0,0],z:[-155,0]}' in pose and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in pose, 'POSE_STUDIO_MIRRORED_ELBOW_LIMITS_MISSING'
-          assert 'setBone("rightElbow",0,0,-150)' in pose and 'setBone("rightElbow",0,0,-95)' in pose and 'setBone("rightElbow",0,0,-150+141*hit)' in pose, 'POSE_STUDIO_RIGHT_ELBOW_PRESET_WRONG_SIGN'
-          assert 'const correctOldPose=pose=>' in pose and 'for(const frame of clip.frames)correctOldPose(frame)' in pose and 'rigProfile:RIG_PROFILE' in pose, 'POSE_STUDIO_LEGACY_ELBOW_MIGRATION_MISSING'
+          assert 'rightElbow:{x:[0,0],y:[0,0],z:[0,155]}' in pose and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in pose, 'POSE_STUDIO_RESTORED_ELBOW_LIMITS_MISSING'
+          assert 'setBone("rightElbow",0,0,150)' in pose and 'setBone("rightElbow",0,0,95)' in pose and 'setBone("rightElbow",0,0,150-141*hit)' in pose, 'POSE_STUDIO_RESTORED_RIGHT_GUARD_MISSING'
+          assert 'id="bendRight"' in pose and 'id="bendLeft"' in pose and 'function setElbowBend(side,degree)' in pose, 'POSE_STUDIO_ELBOW_FLEXION_CONTROLS_MISSING'
+          assert 'function updateBendControls()' in pose and 'updateBendControls();' in pose and 'markFrameDirty();' in pose, 'POSE_STUDIO_ELBOW_FLEXION_BINDING_MISSING'
+          assert 'const REJECTED_RIG_PROFILE=' in pose and 'restoreRejectedRightElbow(pose)' in pose and 'data.rigProfile===REJECTED_RIG_PROFILE' in pose, 'POSE_STUDIO_CP81_JSON_RECOVERY_MISSING'
+          assert 'rigProfile:RIG_PROFILE' in pose and 'for(const frame of clip.frames)restoreOldPose(frame)' in pose, 'POSE_STUDIO_CP81_FRAME_RECOVERY_MISSING'
           assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')

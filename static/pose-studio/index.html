@@ -31,6 +31,11 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 .frame-strip button.current{background:#216ec1;color:white;border-color:#8ec6ff}
 .frame-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}
 .frame-hint{font-size:11px;color:#c4daf0;min-height:38px;line-height:1.5}
+.elbow-panel{padding:12px 10px;margin:12px 0;background:#163148;border:1px solid #345a77;border-radius:9px}
+.elbow-panel h3{font-size:14px;color:#d9efff;margin:0 0 7px}
+.elbow-panel label{display:block;margin-top:10px}
+.elbow-preset-buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px 0 8px}
+.elbow-preset-buttons button{padding:8px 5px;font-size:12px;min-width:0}
 .palm-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 12px}
 .palm-buttons button{min-width:0;padding:8px 3px;font-size:12px}
 
@@ -100,6 +105,17 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
 <label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
+<div class="elbow-panel" id="elbowBendPanel">
+<h3>Gập / duỗi cánh tay</h3>
+<p class="hint">0° = duỗi thẳng · 145° = thế thủ. Kéo để gập ở khuỷu tay, không xoay cả vai.</p>
+<label for="bendRight">Gập tay phải <span class="value" id="bendRightValue">0°</span></label>
+<input id="bendRight" type="range" min="0" max="155" step="1" value="0">
+<div class="elbow-preset-buttons"><button data-elbow-side="right" data-elbow-angle="0" type="button">Duỗi phải</button><button data-elbow-side="right" data-elbow-angle="145" type="button">Thủ phải</button></div>
+<label for="bendLeft">Gập tay trái <span class="value" id="bendLeftValue">0°</span></label>
+<input id="bendLeft" type="range" min="0" max="155" step="1" value="0">
+<div class="elbow-preset-buttons"><button data-elbow-side="left" data-elbow-angle="0" type="button">Duỗi trái</button><button data-elbow-side="left" data-elbow-angle="145" type="button">Thủ trái</button></div>
+<p class="hint">Có thể gập từng tay độc lập rồi lưu pose, Bake clip hoặc sửa frame.</p>
+</div>
 <div class="sep"></div>
 <button id="resetJoint" class="wide">Đưa khớp về T-pose</button></section>
 <section class="group" id="handPresetPanel">
@@ -314,16 +330,18 @@ const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",
 for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
 
 // Editor guardrail only, not a full biomechanics/IK or collision solver.
-// The two forearms rest on OPPOSITE local X directions. Mirrored elbow flexion
-// must therefore be RIGHT -Z and LEFT +Z, not +Z for both (old broken rig).
-// Knee hinges stay on +X. No private game skeleton is changed.
+// Revert cp81: changing ONLY the right elbow Z sign while preserving shoulder
+// rest orientation made the entire forearm fold behind the body (owner image).
+// This authored rig uses +Z for its 0..155 degree elbow bend on BOTH sides.
+// Joint-space Euler signs cannot be inferred from world-space arm direction alone.
+// Knees still hinge on local +X; never change gameplay character skeleton here.
 const JOINT_LIMITS=Object.freeze({
  spine:{x:[-28,28],y:[-35,35],z:[-28,28]},
  neck:{x:[-28,28],y:[-45,45],z:[-23,23]},
  head:{x:[-35,35],y:[-65,65],z:[-38,38]},
  rightShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
  leftShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
- rightElbow:{x:[0,0],y:[0,0],z:[-155,0]},
+ rightElbow:{x:[0,0],y:[0,0],z:[0,155]},
  leftElbow:{x:[0,0],y:[0,0],z:[0,155]},
  // Local X is FOREARM axial pronation/supination in this prototype, not flexion at the wrist.
  // Wider than the previous ±50° so the palm can face up/down without disabling the lock.
@@ -376,8 +394,7 @@ function updateJointLimitUI(){
  gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
  byId("limitInfo").textContent=locked
   ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. "+
-    (selected==="rightElbow"?"Khuỷu phải chỉ gập Z âm (đối xứng khuỷu trái).":
-      selected==="leftElbow"?"Khuỷu trái chỉ gập Z dương (đối xứng khuỷu phải).":
+    (selected.endsWith("Elbow")?"Gập khuỷu 0–155°; dùng hai thanh Gập tay ngay bên dưới để dễ chỉnh.":
       selected.endsWith("Wrist")?"X là góc dọc cẳng tay, không phải mức ngửa tăng dần.":"Kéo tới ngưỡng sẽ dừng.")
   : names[selected]+" · X/Y/Z xoay tự do ±180°.";
  byId("selectedPalmControls").hidden=!selected.endsWith("Wrist");
@@ -439,7 +456,28 @@ function updateSliders(){
   const n=Math.round(THREE.MathUtils.radToDeg(r[key]));
   byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";
  }
+ updateBendControls();
  updateSelectedPalmStatus();
+}
+function updateBendControls(){
+ for(const [side,label] of [["right","Right"],["left","Left"]]){
+  const angle=THREE.MathUtils.radToDeg(joints[side+"Elbow"].rotation.z);
+  const positive=Math.round(Math.max(0,Math.min(155,angle)));
+  byId("bend"+label).value=positive;
+  byId("bend"+label+"Value").textContent=angle<-.5
+   ? "Góc ngược "+Math.round(angle)+"° (chọn thanh để sửa)" :positive+"°";
+ }
+}
+function setElbowBend(side,degree){
+ const id=side+"Elbow",wanted=Math.max(0,Math.min(155,Number(degree)));
+ if(!joints[id]||!Number.isFinite(wanted))return;
+ pause();
+ setBone(id,0,0,wanted);
+ chooseJoint(id);
+ markFrameDirty();
+ updateSliders();
+ status.textContent=(side==="right"?"Tay phải":"Tay trái")+" gập khuỷu "+Math.round(wanted)+"°. "+
+  (currentClip()?"Sửa frame đang chọn sẽ được lưu khi chuyển frame hoặc phát lại.":"Đặt pose làm gốc để dùng với chuyển động.");
 }
 function updateSelectedPalmStatus(){
  if(!selected.endsWith("Wrist"))return;
@@ -473,7 +511,7 @@ function setBone(name,x=0,y=0,z=0){
 }
 function resetAll(){for(const name of Object.keys(joints))setBone(name);spine.scale.set(1,1,1);root.position.y=1.25;}
 function guardPose(){
- setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,-150);
+ setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,150);
  setBone("leftShoulder",-8,-25,-62);setBone("leftElbow",0,0,145);
  setBone("rightWrist",0,0,7);setBone("leftWrist",0,0,-8);
 }
@@ -504,10 +542,10 @@ function poseFor(name,t,sync=true){
   setBone("rightHip",-a*angle);setBone("leftHip",a*angle);
   setBone("rightKnee",k*Math.max(0,-stride));setBone("leftKnee",k*Math.max(0,stride));
   setBone("rightShoulder",a*.65*angle,0,49);setBone("leftShoulder",-a*.65*angle,0,-49);
-  setBone("rightElbow",0,0,-95);setBone("leftElbow",0,0,95);
+  setBone("rightElbow",0,0,95);setBone("leftElbow",0,0,95);
   root.position.y+=name==="run"?.10*Math.abs(angle):.02*Math.abs(angle);
  }
- if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,-150+141*hit);setBone("spine",0,10*hit);}
+ if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,150-141*hit);setBone("spine",0,10*hit);}
  if(name==="kick"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightHip",-82*hit,0,5);setBone("rightKnee",40*(1-hit));setBone("leftHip",6*hit);setBone("leftKnee",12*hit);}
  if(name==="jump"){const j=Math.max(0,Math.sin(t*Math.PI*2));root.position.y+=.43*j;setBone("rightHip",-27*j,0,-10);setBone("leftHip",-27*j,0,10);setBone("rightKnee",40*j);setBone("leftKnee",40*j);setBone("rightShoulder",0,0,-30*j);setBone("leftShoulder",0,0,30*j);}
  if(name==="crouch"){setBone("rightHip",-35);setBone("leftHip",-35);setBone("rightKnee",80);setBone("leftKnee",80);root.position.y-=.22;}
@@ -664,6 +702,12 @@ for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).add
  if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
 });
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
+for(const [side,label] of [["right","Right"],["left","Left"]]){
+ byId("bend"+label).addEventListener("input",e=>setElbowBend(side,e.target.value));
+}
+document.querySelectorAll("[data-elbow-side]").forEach(button=>{
+ button.addEventListener("click",()=>setElbowBend(button.dataset.elbowSide,button.dataset.elbowAngle));
+});
 // The palm direction uses the ANATOMICAL inner surface from the same local
 // hand frame that created the mesh, not an unverified constant +Z shortcut.
 // Solve true world-up/down under the current elbow orientation and wrist Y/Z.
@@ -740,13 +784,13 @@ document.querySelectorAll("[data-selected-palm]").forEach(button=>{
   setPalmFacing(selected.startsWith("right")?"right":"left",button.dataset.selectedPalm);
  });
 });
-// Saved JSON made before the handed-elbow correction uses the WRONG same-sign
-// right-elbow convention. Migrate the right elbow consistently in current pose,
-// custom base, baked frames and overrides. The 15 names/angles remain editable.
-const RIG_PROFILE="beast-arena/rig-elbows-mirrored-v1";
-function convertLegacyRightElbow(pose){
+// Cp81 incorrectly inverted the right elbow; repair ONLY files bearing that
+// broken rig marker. Older unmarked, pre-cp81 files already used the correct +Z.
+const REJECTED_RIG_PROFILE="beast-arena/rig-elbows-mirrored-v1";
+const RIG_PROFILE="beast-arena/rig-elbow-flexion-positive-v2";
+function restoreRejectedRightElbow(pose){
  if(!pose||!pose.bones?.rightElbow)return false;
- if(pose.bones.rightElbow[2]<=0)return false;
+ if(pose.bones.rightElbow[2]>=0)return false;
  pose.bones.rightElbow[2]=-pose.bones.rightElbow[2];
  return true;
 }
@@ -784,7 +828,7 @@ byId("save").addEventListener("click",()=>{
  const current=grabPose();
  const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
   pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
-  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v2",
+  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v3",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
  download("beast-arena-custom-clip-DRAFT.json",JSON.stringify(data,null,2),"application/json");
@@ -798,22 +842,22 @@ byId("loadFile").addEventListener("change",async e=>{
   const data=JSON.parse(await file.text());
   if(!["beast-arena/pose-studio-3d-v1",POSE_SCHEMA_V2].includes(data.schema))throw Error("Không đúng định dạng pose 3D.");
   pause();
-  const oldRig=data.rigProfile!==RIG_PROFILE;
-  let converted=0;
-  const correctOldPose=pose=>{
-   if(oldRig&&convertLegacyRightElbow(pose))converted++;
+  const rejectedRig=data.rigProfile===REJECTED_RIG_PROFILE;
+  let repaired=0;
+  const restoreOldPose=pose=>{
+   if(rejectedRig&&restoreRejectedRightElbow(pose))repaired++;
    return pose;
   };
   if(data.schema===POSE_SCHEMA_V2){
    const w=data.workshop||{};
-   const nextBase=w.basePose?correctOldPose(cleanPose(w.basePose,jointNames)):null;
+   const nextBase=w.basePose?restoreOldPose(cleanPose(w.basePose,jointNames)):null;
    const nextClips=readClips(w.clips,jointNames);
    for(const clip of Object.values(nextClips)){
-    for(const frame of clip.frames)correctOldPose(frame);
-    for(const frame of Object.values(clip.overrides))correctOldPose(frame);
+    for(const frame of clip.frames)restoreOldPose(frame);
+    for(const frame of Object.values(clip.overrides))restoreOldPose(frame);
    }
    if(!nextBase&&Object.keys(nextClips).length)throw Error("Clip không có pose gốc.");
-   const nextCurrent=correctOldPose(cleanPose(data.currentPose,jointNames));
+   const nextCurrent=restoreOldPose(cleanPose(data.currentPose,jointNames));
    const nextAction=MOTIONS.includes(data.pose)?data.pose:"idle";
    const count=FRAME_SIZES.includes(w.frameCount)?w.frameCount:12;
    customBasePose=nextBase;customClips=nextClips;action=nextAction;
@@ -831,14 +875,14 @@ byId("loadFile").addEventListener("change",async e=>{
      throw Error("Góc khớp "+name+" không hợp lệ.");
     bones[name]=angles;
    }
-   const cleaned=correctOldPose(cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames));
+   const cleaned=restoreOldPose(cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames));
    customBasePose=null;customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
    action="idle";setPhase(0);restorePose(cleaned);
   }
   document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===action));
   refreshTimeline();
   status.textContent="✓ Đã nạp pose, clip và các frame sửa. "+
-   (converted?("Đã sửa chiều gập khuỷu PHẢI ở "+converted+" pose/frame JSON cũ. "):"")+
+   (repaired?("Đã khôi phục khuỷu phải ở "+repaired+" pose/frame từ bản cp81 bị lỗi. "):"")+
    "Giới hạn khớp vẫn theo trạng thái đang chọn.";
  }catch(err){status.textContent="Không thể nạp JSON: "+err.message;}finally{e.target.value="";}
 });
