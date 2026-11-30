@@ -90,6 +90,13 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label class="limit-switch" for="jointLimits"><input type="checkbox" id="jointLimits" checked> Giới hạn khớp tự nhiên</label>
 <p class="hint">Bật: xoay theo trục riêng của từng khớp, kéo đến giới hạn sẽ đứng yên, không vòng qua 360°. Tắt: xoay tự do cả 3 trục.</p>
 <label for="joint">Khớp đang chọn</label><select id="joint"></select><div class="limit-info" id="limitInfo" aria-live="polite">Khớp đang được bảo vệ theo trục riêng…</div>
+<div id="selectedPalmControls" hidden>
+<p id="selectedPalmStatus" class="limit-info" aria-live="polite">Hướng lòng bàn tay đang được đo.</p>
+<div class="palm-buttons">
+<button data-selected-palm="up" type="button">Ngửa ↑</button>
+<button data-selected-palm="neutral" type="button">Giữa</button>
+<button data-selected-palm="down" type="button">Úp ↓</button>
+</div></div>
 <label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
 <label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
@@ -105,7 +112,7 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <p id="handStatus" class="frame-hint" aria-live="polite">Mặc định hai tay nắm đấm. Đổi trước khi Đặt pose làm gốc hoặc chỉnh riêng trong từng frame Bake.</p>
 <div class="sep"></div>
 <h2>6. Lật ngửa / úp lòng bàn tay</h2>
-<p class="hint">Lòng bàn tay kiểu Chưởng có hai đường nếp mảnh; mu bàn tay trơn. Nút Ngửa hướng chính mặt có nếp lên trên, Úp hướng xuống. Hai tay giữ đúng phía ngón cái, không lật nhầm tay trái/phải.</p>
+<p class="hint">Lòng bàn tay kiểu Chưởng có hai đường nếp mảnh; mu bàn tay trơn. Nút Ngửa/Úp tìm góc đúng cho từng tay; kéo X tới 125° đôi khi đã đi quá hướng ngửa tối ưu.</p>
 <label>Tay phải</label>
 <div class="palm-buttons"><button data-palm-side="right" data-palm-dir="up">Ngửa ↑</button><button data-palm-side="right" data-palm-dir="neutral">Giữa</button><button data-palm-side="right" data-palm-dir="down">Úp ↓</button></div>
 <label>Tay trái</label>
@@ -367,8 +374,9 @@ function updateJointLimitUI(){
  gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
  byId("limitInfo").textContent=locked
   ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. "+
-    (selected.endsWith("Wrist")?"Trục X lật ngửa/úp cẳng tay.":"Kéo tới ngưỡng sẽ dừng.")
+    (selected.endsWith("Wrist")?"X là góc dọc cẳng tay, không phải mức ngửa tăng dần.":"Kéo tới ngưỡng sẽ dừng.")
   : names[selected]+" · X/Y/Z xoay tự do ±180°.";
+ byId("selectedPalmControls").hidden=!selected.endsWith("Wrist");
 }
 
 const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSpace("local");gizmo.setSize(.65);
@@ -427,6 +435,22 @@ function updateSliders(){
   const n=Math.round(THREE.MathUtils.radToDeg(r[key]));
   byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";
  }
+ updateSelectedPalmStatus();
+}
+function updateSelectedPalmStatus(){
+ if(!selected.endsWith("Wrist"))return;
+ const side=selected.startsWith("right")?"right":"left",wrist=joints[selected];
+ wrist.updateWorldMatrix(true,false);
+ const worldPalm=palmNormalLocal(side).applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion()));
+ const x=Math.round(THREE.MathUtils.radToDeg(wrist.rotation.x));
+ const face=worldPalm.y>.75?"đang ngửa":worldPalm.y<-.75?"đang úp":"đang nghiêng";
+ const [min,max]=jointLimitsEnabled?JOINT_LIMITS[selected].x:[-180,180];
+ const hit=x<=min||x>=max;
+ byId("selectedPalmStatus").textContent=
+  (side==="right"?"Tay phải":"Tay trái")+" · lòng bàn tay "+face+
+  " (hướng lên: "+Math.round(worldPalm.y*100)+"%). "+
+  (hit?"X đã chạm giới hạn, không kéo tiếp. ":"")+
+  "Bấm Ngửa/Úp để tự chọn hướng đúng; tăng X không luôn làm ngửa hơn.";
 }
 byId("jointLimits").addEventListener("change",e=>{
  pause();dragSession=null;
@@ -705,6 +729,12 @@ function setPalmFacing(side,direction){
 }
 document.querySelectorAll("[data-palm-side]").forEach(button=>{
  button.addEventListener("click",()=>setPalmFacing(button.dataset.palmSide,button.dataset.palmDir));
+});
+document.querySelectorAll("[data-selected-palm]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  if(!selected.endsWith("Wrist"))return;
+  setPalmFacing(selected.startsWith("right")?"right":"left",button.dataset.selectedPalm);
+ });
 });
 const HAND_LABELS={fist:"Nắm đấm",palm:"Chưởng",chop:"Chặt tay",claw:"Móc/vuốt",point:"Trỏ",relax:"Thả lỏng"};
 for(const [side,id] of [["right","handRight"],["left","handLeft"]]){

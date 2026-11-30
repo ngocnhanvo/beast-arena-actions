@@ -50,6 +50,8 @@ jobs:
                           assert 'const HAND_ANATOMY=' in text and 'function palmNormalLocal(side)' in text and 'renderPalmCrease(g,dir)' in text, 'POSE_STUDIO_ANATOMICAL_HANDS_NOT_LIVE'
                           assert 'dir*.105,.192,.079' in text and 'dir*.095,-.116' not in text, 'POSE_STUDIO_WRONG_THUMB_SIDE_LIVE'
                           assert 'const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll)' in text and 'const alignment=realPalmWorld.dot(' in text, 'POSE_STUDIO_PALM_ACHIEVEMENT_CHECK_NOT_LIVE'
+                          assert 'id="selectedPalmControls" hidden' in text and 'data-selected-palm="up"' in text and 'data-selected-palm="down"' in text, 'POSE_STUDIO_SELECTED_WRIST_BUTTONS_NOT_LIVE'
+                          assert 'function updateSelectedPalmStatus()' in text and 'worldPalm.y' in text, 'POSE_STUDIO_SELECTED_WRIST_FEEDBACK_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')

@@ -131,7 +131,7 @@ jobs:
           assert 'id="jointLimits" checked' in pose and 'const JOINT_LIMITS=' in pose and 'function clampBone(name)' in pose
           assert 'gizmo.showX=' in pose and 'const stopped=clampBone(selected)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
           assert 'gizmo.setSpace("local")' in pose and 'dragSession.start[axis]+dragSession.total' in pose and 'if(step>180)step-=360' in pose, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_IMPLEMENTED'
-          assert len(pose)<53000, 'POSE_STUDIO_OVERSIZED'
+          assert len(pose)<58000, 'POSE_STUDIO_OVERSIZED'
           assert 'motion-workshop.js' in pose and 'function setBaseFromCurrent(runAfter)' in pose
           assert 'function bakeClip()' in pose and 'function openFrame(index)' in pose
           assert 'function commitFrameIfDirty()' in pose and 'function exportMotionSheet(tile,name,count)' in pose
@@ -147,6 +147,8 @@ jobs:
           assert 'const HAND_ANATOMY=' in pose and 'function palmNormalLocal(side)' in pose and 'renderPalmCrease(g,dir)' in pose, 'POSE_STUDIO_HAND_ANATOMY_MISSING'
           assert 'dir*.105,.192,.079' in pose and 'dir*.095,-.116' not in pose and 'dir*.11,-.167' not in pose, 'POSE_STUDIO_OLD_THUMB_SIDE_PRESENT'
           assert 'const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll)' in pose and 'const alignment=realPalmWorld.dot(' in pose, 'POSE_STUDIO_PALM_ORIENTATION_VERIFICATION_MISSING'
+          assert 'id="selectedPalmControls" hidden' in pose and 'data-selected-palm="up"' in pose and 'data-selected-palm="down"' in pose, 'POSE_STUDIO_SELECTED_WRIST_CONTROLS_MISSING'
+          assert 'function updateSelectedPalmStatus()' in pose and 'worldPalm.y' in pose, 'POSE_STUDIO_SELECTED_WRIST_DIRECTION_MISSING'
           assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')

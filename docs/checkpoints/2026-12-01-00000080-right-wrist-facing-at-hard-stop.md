@@ -1,0 +1,9 @@
+# 2026-12-01 — PUBLIC checkpoint 00000080 — Right wrist palm direction at X+125° hard stop
+
+Owner image after cp79: LEFT hand now acceptable, RIGHT selected, local wrist X=+125° (active limit), Y=-3°, Z=1°. Fist appears reverse and user tries to drag further. Source confirms the slider is RAW axial forearm X and the Ngửa/Giữa/Úp semantic buttons were in section 6 BELOW the currently visible fold. More positive X is NOT a monotonic palm-up progression: default guard quaternion computation gives right palm nearest true up around X≈+87°, before +125°; user's edited parent pose may differ. Simply expanding range or flipping right mesh could worsen appearance and compromise the accepted left, so do NOT do either without evidence.
+
+Source update: inline Ngửa/Giữa/Úp controls immediately below selected wrist and above XYZ sliders. Reuses existing `setPalmFacing(side,direction)` that computes real anatomical palm world-up/down and preserves all rig limits; marks edited frame dirty. New `updateSelectedPalmStatus()` calculates actual anatomical palm normal via wrist world quaternion, shows global up/down signed percent and X hard-stop status so user knows when MORE X is the wrong direction. Controls remain hidden for non-wrist joints. The old section 6 shortcuts, mesh geometry, imported pose JSON schema, frame overrides and original game are preserved. Stage and live hosted contracts extended to require exact new controls and feedback function.
+
+Technical deployment must go editor-only and preserve approved Physics V2 PCK SHA. `autocheck:false`: no autonomous art/visual signoff, owner checks right hand in actual screenshot pose. If a specific pose cannot reach global-up with one forearm roll, show the existing honest warning, then adjust shoulder/elbow in editor rather than bypass the natural hard-stop.
+
+**Trạng thái: PARTIAL — code committed; hosted verification and owner review outstanding.**
