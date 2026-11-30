@@ -131,7 +131,14 @@ jobs:
           assert 'id="jointLimits" checked' in pose and 'const JOINT_LIMITS=' in pose and 'function clampBone(name)' in pose
           assert 'gizmo.showX=' in pose and 'const stopped=clampBone(selected)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
           assert 'gizmo.setSpace("local")' in pose and 'dragSession.start[axis]+dragSession.total' in pose and 'if(step>180)step-=360' in pose, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_IMPLEMENTED'
-          assert len(pose)<46000, 'POSE_STUDIO_OVERSIZED'
+          assert len(pose)<53000, 'POSE_STUDIO_OVERSIZED'
+          assert 'motion-workshop.js' in pose and 'function setBaseFromCurrent(runAfter)' in pose
+          assert 'function bakeClip()' in pose and 'function openFrame(index)' in pose
+          assert 'function commitFrameIfDirty()' in pose and 'function exportMotionSheet(tile,name,count)' in pose
+          motion=Path('static/pose-studio/motion-workshop.js').read_text()
+          assert 'export function applyMotionDelta' in motion and 'export function clipPoseAt' in motion
+          assert 'export function readClips' in motion and len(motion)<8000
+          assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
@@ -209,6 +216,7 @@ jobs:
           shutil.copyfile('static/skeleton-studio/library-v1.js',dest/'library-v1.js')
           pose_dest=out/'pose-studio';pose_dest.mkdir(exist_ok=True)
           shutil.copyfile('static/pose-studio/index.html',pose_dest/'index.html')
+          shutil.copyfile('static/pose-studio/motion-workshop.js',pose_dest/'motion-workshop.js')
           assert (pose_dest/'index.html').stat().st_size>10000
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')

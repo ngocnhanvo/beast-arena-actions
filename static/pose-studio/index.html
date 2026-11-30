@@ -25,6 +25,13 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 .sep{height:1px;background:#31465c;margin:14px 0}
 .value{float:right;color:#82bffe;font-variant-numeric:tabular-nums}
 .license{font-size:11px;line-height:1.45}
+.frame-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:10px 0}
+.frame-strip button{padding:7px 0;font-size:11px;border-radius:6px;min-width:0}
+.frame-strip button.edited{border-color:#f2b460;color:#ffd58b}
+.frame-strip button.current{background:#216ec1;color:white;border-color:#8ec6ff}
+.frame-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}
+.frame-hint{font-size:11px;color:#c4daf0;min-height:38px;line-height:1.5}
+
 .limit-switch{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:10px;background:#1d3956;border:1px solid #41698b;border-radius:10px;font-size:13px;font-weight:700;color:#e4f3ff;cursor:pointer}
 .limit-switch input{width:18px;height:18px;accent-color:#40c79a;flex-shrink:0}
 .limit-info{margin:8px 0 11px;padding:9px 11px;font-size:11px;line-height:1.6;border-radius:8px;border:1px solid #32546d;background:#102c44;color:#cce4f7}
@@ -47,12 +54,29 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="phase">Chọn khoảnh khắc <span id="phaseVal" class="value">25%</span></label><input id="phase" type="range" min="0" max="100" value="25" step="1">
 <label for="speed">Tốc độ <span class="value" id="speedVal">1.0×</span></label><input id="speed" type="range" min="0.25" max="2" value="1" step=".25">
 </section>
+<section class="group" id="customClipPanel">
+<h2>2A. Chạy từ pose đang chỉnh</h2>
+<p class="hint">Chỉnh tay chân xong → Đặt pose làm gốc → chọn động tác → Xem. Pose gốc không bị preset ghi đè.</p>
+<button class="wide" id="captureBase">📌 Đặt pose hiện tại làm gốc</button>
+<div style="height:7px"></div><button class="wide" id="playFromCurrent">▶ Chạy từ pose đang chỉnh</button>
+<p id="baseStatus" class="frame-hint" aria-live="polite">Chưa có pose gốc cá nhân. Đang xem preset thông thường.</p>
+<label for="frameCount">Số frame cho clip chỉnh tay</label>
+<select id="frameCount"><option value="6">6 frame</option><option value="8">8 frame</option><option value="12" selected>12 frame</option></select>
+<div style="height:7px"></div><button class="wide" id="bakeClip">🎞 Bake clip thành các frame</button>
+<div id="frameStrip" class="frame-strip" aria-label="Các frame của clip"></div>
+<div class="frame-actions">
+<button id="prevFrame">← Frame trước</button><button id="nextFrame">Frame sau →</button>
+<button id="saveFrame">✓ Lưu sửa frame</button><button id="clearFrame">Xóa sửa frame</button>
+</div>
+<p id="frameStatus" class="frame-hint" aria-live="polite">Bake clip để bắt đầu sửa từng frame.</p>
+<button class="wide" id="customAtlas">Xuất atlas clip đang chỉnh · 80px</button>
+</section>
 <section><h2>3. Lưu / xuất ảnh</h2><button id="png" class="wide">Lưu ảnh tư thế PNG 480 × 480</button><div style="height:8px"></div>
 <button id="idleAtlas" class="wide">Xuất Idle12 · bảng 12 ảnh HD</button><div style="height:8px"></div>
 <button id="idleNative" class="wide">Xuất Idle12 · atlas 80px</button><div style="height:8px"></div>
 <button id="save" class="wide">Lưu tư thế JSON</button><div style="height:8px"></div>
 <button id="loadBtn" class="wide">Mở tư thế JSON đã lưu</button><input id="loadFile" type="file" accept=".json,application/json" hidden>
-<p class="license">Idle12 xuất 12 tư thế theo chu kỳ 2 giây, camera cố định và chân trụ cố định. PNG dùng để duyệt, chưa được đưa vào game; JSON lưu góc 15 khớp.</p></section>
+<p class="license">JSON lưu cả pose gốc, clip đã bake và các frame sửa riêng. Khi đã đặt pose gốc, nút Xem động tác luôn phát theo pose đó. PNG chỉ để duyệt, chưa đưa vào game.</p></section>
 </aside>
 <main id="stage">
 <div id="view" aria-label="Khung xem nhân vật 3D"></div>
@@ -76,6 +100,7 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { POSE_SCHEMA_V2,MOTIONS,FRAME_SIZES,copyPose,cleanPose,applyMotionDelta,frameAt,clipPoseAt,readClips } from "./motion-workshop.js";
 const byId=(id)=>document.getElementById(id);
 const viewport=byId("view"), status=byId("status");
 const scene=new THREE.Scene();
@@ -282,7 +307,7 @@ gizmo.addEventListener("objectChange",()=>{
   }
  }
  stopped=clampBone(selected)||stopped;
- updateSliders();
+ markFrameDirty();updateSliders();
  if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn, kéo tiếp sẽ đứng nguyên ở góc tối đa.";
 });
 let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
@@ -299,6 +324,7 @@ byId("jointLimits").addEventListener("change",e=>{
  pause();dragSession=null;
  jointLimitsEnabled=e.target.checked;
  const corrected=jointLimitsEnabled?clampAllBones():0;
+ if(corrected)markFrameDirty();
  updateJointLimitUI();updateSliders();
  status.textContent=jointLimitsEnabled
   ? "🔒 Đã bật khóa. "+(corrected?corrected+" khớp được đưa về giới hạn.":"Kéo khớp tới góc tối đa sẽ dừng hẳn.")
@@ -333,7 +359,7 @@ function idleBreath(t){
  setBone("rightShoulder",-7,28,65+.8*breathe);
  setBone("leftShoulder",-8,-25,-62-.8*breathe);
 }
-function poseFor(name,t){
+function poseFor(name,t,sync=true){
  resetAll();
  const angle=Math.sin(t*Math.PI*2),lift=Math.sin(t*Math.PI),stride=Math.cos(t*Math.PI*2);
  if(name==="idle"){idleBreath(t);}
@@ -349,27 +375,157 @@ function poseFor(name,t){
  if(name==="kick"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightHip",-82*hit,0,5);setBone("rightKnee",40*(1-hit));setBone("leftHip",6*hit);setBone("leftKnee",12*hit);}
  if(name==="jump"){const j=Math.max(0,Math.sin(t*Math.PI*2));root.position.y+=.43*j;setBone("rightHip",-27*j,0,-10);setBone("leftHip",-27*j,0,10);setBone("rightKnee",40*j);setBone("leftKnee",40*j);setBone("rightShoulder",0,0,-30*j);setBone("leftShoulder",0,0,30*j);}
  if(name==="crouch"){setBone("rightHip",-35);setBone("leftHip",-35);setBone("rightKnee",80);setBone("leftKnee",80);root.position.y-=.22;}
- updateSliders();
+ if(sync)updateSliders();
+}
+// Authoring states: customBasePose is never overwritten by animation playback.
+// A baked clip stores generated frames and sparse manual overrides per motion.
+let customBasePose=null,customClips=Object.create(null),activeFrame=0,dirtyFrame=false;
+const jointNames=Object.keys(joints);
+function grabPose(){
+ const bones=Object.create(null);
+ for(const [id,joint] of Object.entries(joints))bones[id]=[joint.rotation.x,joint.rotation.y,joint.rotation.z].map(v=>THREE.MathUtils.radToDeg(v));
+ return {bones,rootY:root.position.y,spineScale:spine.scale.toArray()};
+}
+function restorePose(snapshot,sync=true){
+ for(const [id,angles] of Object.entries(snapshot.bones))if(joints[id])setBone(id,...angles);
+ root.position.y=snapshot.rootY;
+ spine.scale.fromArray(snapshot.spineScale);
+ if(sync)updateSliders();
+}
+function samplePreset(name,t){
+ const previous=grabPose();
+ poseFor(name,t,false);
+ const sample=grabPose();
+ restorePose(previous,false);
+ return sample;
+}
+function currentClip(){return customClips[action]||null;}
+function motionPose(name,t){
+ if(!customBasePose)return samplePreset(name,t);
+ const clip=customClips[name];
+ if(clip)return clipPoseAt(clip,t);
+ return applyMotionDelta(customBasePose,samplePreset(name,t),samplePreset(name,0));
+}
+function drawMotion(t){if(customBasePose)restorePose(motionPose(action,t));else poseFor(action,t);}
+function setPhase(t){
+ phase=((t%1)+1)%1;byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
 }
 function pause(){playing=false;byId("play").textContent="▶ Xem động tác";helper.visible=true;}
-function selectPreset(name){
- pause();action=name;phase=["walk","run"].includes(name)?.13:.5;
- byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
- poseFor(name,phase);
- document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===name));
- status.textContent="Đã chọn "+({tpose:"T-pose",idle:"Base Idle12 · đứng thở",walk:"Đi bộ",run:"Chạy",punch:"Đấm phải",kick:"Đá phải",jump:"Nhảy",crouch:"Khụy gối"})[name]+". Bấm vào khớp trên nhân vật để chỉnh.";
+function play(){
+ commitFrameIfDirty();playing=true;byId("play").textContent="Ⅱ Tạm dừng";helper.visible=false;
+ if(customBasePose)status.textContent="▶ Đang chạy "+action+" từ pose ông đã đặt làm gốc; không reset về preset cũ.";
 }
+function setBaseFromCurrent(runAfter){
+ pause();
+ customBasePose=copyPose(grabPose());customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
+ setPhase(0);refreshTimeline();
+ status.textContent="📌 Đã giữ nguyên pose ông vừa chỉnh làm gốc. Chọn Đi bộ/Chạy/Đấm để áp chuyển động.";
+ if(runAfter){drawMotion(0);play();}
+}
+function markFrameDirty(){
+ if(!customBasePose||!currentClip()||playing||dirtyFrame)return;
+ dirtyFrame=true;refreshTimeline();
+}
+function commitFrameIfDirty(){
+ const clip=currentClip();
+ if(!clip||!dirtyFrame)return false;
+ clip.overrides[activeFrame]=copyPose(grabPose());
+ dirtyFrame=false;refreshTimeline();
+ return true;
+}
+function refreshTimeline(){
+ const clip=currentClip(),hasBase=!!customBasePose;
+ const active=clip?.frames.length||Number(byId("frameCount").value)||12;
+ byId("baseStatus").textContent=hasBase
+  ? "✓ Pose gốc đã khóa riêng. Động tác "+action+" lấy pose này làm nền; "+Object.keys(customClips).length+" clip đã bake."
+  : "Chưa đặt pose gốc. Hiện nút Xem phát preset cũ.";
+ byId("bakeClip").disabled=!hasBase;
+ byId("customAtlas").disabled=!hasBase;
+ for(const id of ["prevFrame","nextFrame","saveFrame","clearFrame"])byId(id).disabled=!clip;
+ const strip=byId("frameStrip");strip.replaceChildren();
+ if(clip){
+  clip.frames.forEach((_,i)=>{
+   const b=document.createElement("button");
+   b.textContent=String(i+1).padStart(2,"0")+(clip.overrides[i]?" ●":"");
+   b.className=(i===activeFrame?"current ":"")+(clip.overrides[i]?"edited":"");
+   b.type="button";b.title="Sửa frame "+(i+1);b.addEventListener("click",()=>openFrame(i));
+   strip.appendChild(b);
+  });
+  byId("frameStatus").textContent="Frame "+(activeFrame+1)+"/"+active+" · "+
+   (dirtyFrame?"Đang sửa — chưa lưu":clip.overrides[activeFrame]?"Đã lưu chỉnh tay":"Frame bake gốc")+
+   " · Đổi frame hoặc Play sẽ tự lưu sửa đổi.";
+ }else{
+  byId("frameStatus").textContent=hasBase
+   ? "Chọn động tác rồi bấm Bake "+active+" frame để sửa từng khung."
+   : "Đặt pose hiện tại làm gốc trước khi Bake.";
+ }
+}
+function openFrame(index){
+ const clip=currentClip();if(!clip)return;
+ commitFrameIfDirty();pause();
+ activeFrame=((index%clip.frames.length)+clip.frames.length)%clip.frames.length;
+ setPhase(activeFrame/clip.frames.length);
+ restorePose(frameAt(clip,activeFrame));
+ dirtyFrame=false;refreshTimeline();
+}
+function bakeClip(){
+ if(!customBasePose){status.textContent="Hãy đặt pose đang chỉnh làm gốc trước.";return;}
+ pause();commitFrameIfDirty();
+ const count=Number(byId("frameCount").value);
+ if(!FRAME_SIZES.includes(count))return;
+ if(currentClip()&&Object.keys(currentClip().overrides).length&&
+    !window.confirm("Bake lại sẽ thay thế các frame đã sửa của động tác này. Tiếp tục?"))return;
+ const frames=[];
+ // Generate deterministic evenly spaced samples with preserved custom base.
+ const previous=customClips[action];
+ delete customClips[action];
+ try{for(let i=0;i<count;i++)frames.push(copyPose(motionPose(action,i/count)));}
+ finally{if(previous)customClips[action]=previous;}
+ customClips[action]={frames,overrides:Object.create(null)};
+ activeFrame=0;dirtyFrame=false;openFrame(0);
+ status.textContent="✓ Đã Bake "+count+" frame "+action+" từ pose riêng; chọn frame đỏ/đen để sửa và lưu.";
+}
+function selectPreset(name){
+ commitFrameIfDirty();pause();action=name;
+ setPhase(customBasePose?0:["walk","run"].includes(name)?.13:.5);
+ activeFrame=0;dirtyFrame=false;
+ drawMotion(phase);refreshTimeline();
+ document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===name));
+ status.textContent=customBasePose?"Đang dùng pose ông chỉnh cho "+name+" — không quay về dáng mẫu.":"Đã chọn preset "+name+".";
+}
+byId("captureBase").addEventListener("click",()=>setBaseFromCurrent(false));
+byId("playFromCurrent").addEventListener("click",()=>setBaseFromCurrent(true));
+byId("bakeClip").addEventListener("click",bakeClip);
+byId("frameCount").addEventListener("change",()=>refreshTimeline());
+byId("prevFrame").addEventListener("click",()=>openFrame(activeFrame-1));
+byId("nextFrame").addEventListener("click",()=>openFrame(activeFrame+1));
+byId("saveFrame").addEventListener("click",()=>{
+ if(!currentClip())return;currentClip().overrides[activeFrame]=copyPose(grabPose());dirtyFrame=false;
+ refreshTimeline();status.textContent="✓ Đã lưu riêng frame "+(activeFrame+1)+" của "+action+".";
+});
+byId("clearFrame").addEventListener("click",()=>{
+ const clip=currentClip();if(!clip)return;pause();delete clip.overrides[activeFrame];
+ dirtyFrame=false;restorePose(clip.frames[activeFrame]);refreshTimeline();
+ status.textContent="Đã xóa bản sửa frame "+(activeFrame+1)+"; trở về frame bake gốc.";
+});
 document.querySelectorAll("[data-pose]").forEach(el=>el.addEventListener("click",()=>selectPreset(el.dataset.pose)));
-byId("play").addEventListener("click",()=>{playing=!playing;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing;});
-byId("phase").addEventListener("input",e=>{pause();phase=Number(e.target.value)/100;byId("phaseVal").textContent=e.target.value+"%";poseFor(action,phase);});
+byId("play").addEventListener("click",()=>{
+ if(playing){pause();if(currentClip())openFrame(Math.floor(phase*currentClip().frames.length));}
+ else play();
+});
+byId("phase").addEventListener("input",e=>{
+ pause();commitFrameIfDirty();const t=Number(e.target.value)/100,clip=currentClip();
+ if(clip)openFrame(Math.min(clip.frames.length-1,Math.floor(t*clip.frames.length)));
+ else{setPhase(t);drawMotion(phase);}
+});
 byId("speed").addEventListener("input",e=>{speed=Number(e.target.value);byId("speedVal").textContent=speed.toFixed(2).replace(/0$/,"")+"×";});
 byId("joint").addEventListener("change",e=>{pause();chooseJoint(e.target.value);});
 for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).addEventListener("input",e=>{
  pause();joints[selected].rotation[key]=THREE.MathUtils.degToRad(Number(e.target.value));
- const stopped=clampBone(selected);updateSliders();
+ const stopped=clampBone(selected);markFrameDirty();updateSliders();
  if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
 });
-byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);updateSliders();});
+byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
 renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener("pointerup",e=>{
@@ -383,26 +539,54 @@ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",(
 byId("resetView").addEventListener("click",()=>viewAt("reset"));
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 byId("save").addEventListener("click",()=>{
- pause();const data={schema:"beast-arena/pose-studio-3d-v1",source:"procedural-mannequin-draft",ownerApproved:false,pose:action,jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v1",bones:{},notes:"Degrees XYZ. JSON import never turns off the user's active joint lock. 3D review only."};
- for(const [name,bone] of Object.entries(joints))data.bones[name]=[bone.rotation.x,bone.rotation.y,bone.rotation.z].map(n=>Math.round(THREE.MathUtils.radToDeg(n)*100)/100);
- download("beast-arena-pose-3d-draft.json",JSON.stringify(data,null,2),"application/json");
- status.textContent="Đã xuất tư thế JSON nháp (15 khớp).";
+ pause();commitFrameIfDirty();
+ const current=grabPose();
+ const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
+  pose:action,bones:current.bones,currentPose:current,phase,
+  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v1",
+  workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
+  notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
+ download("beast-arena-custom-clip-DRAFT.json",JSON.stringify(data,null,2),"application/json");
+ status.textContent="✓ Đã lưu JSON gồm pose gốc, clip và frame sửa tay.";
 });
 byId("loadBtn").addEventListener("click",()=>byId("loadFile").click());
 byId("loadFile").addEventListener("change",async e=>{
- const file=e.target.files&&e.target.files[0];if(!file)return;
+ const file=e.target.files?.[0];if(!file)return;
  try{
+  if(file.size>900000)throw Error("Tệp JSON quá lớn (giới hạn 900 KB).");
   const data=JSON.parse(await file.text());
-  if(data.schema!=="beast-arena/pose-studio-3d-v1"||!data.bones||typeof data.bones!=="object")throw Error("Không đúng định dạng pose 3D.");
-  for(const [name,v] of Object.entries(data.bones)){if(!joints[name])continue;if(!Array.isArray(v)||v.length!==3||v.some(n=>!Number.isFinite(n)||Math.abs(n)>180))throw Error("Khớp "+name+" không hợp lệ.");}
-  pause();resetAll();
-  let limited=0;
-  for(const [name,v] of Object.entries(data.bones))if(joints[name]&&setBone(name,...v))limited++;
-  action="custom";document.querySelectorAll("[data-pose]").forEach(el=>el.classList.remove("active"));updateSliders();
-  status.textContent=limited
-   ? "🔒 Đã nạp tư thế và giới hạn "+limited+" khớp vượt ngưỡng (khóa vẫn bật)."
-   : "Đã mở tư thế cá nhân. Da 3D vẫn luôn hiển thị.";
- }catch(err){status.textContent="Không nạp được JSON: "+err.message;}finally{e.target.value="";}
+  if(!["beast-arena/pose-studio-3d-v1",POSE_SCHEMA_V2].includes(data.schema))throw Error("Không đúng định dạng pose 3D.");
+  pause();
+  if(data.schema===POSE_SCHEMA_V2){
+   const w=data.workshop||{};
+   const nextBase=w.basePose?cleanPose(w.basePose,jointNames):null;
+   const nextClips=readClips(w.clips,jointNames);
+   if(!nextBase&&Object.keys(nextClips).length)throw Error("Clip không có pose gốc.");
+   const nextCurrent=cleanPose(data.currentPose,jointNames);
+   const nextAction=MOTIONS.includes(data.pose)?data.pose:"idle";
+   const count=FRAME_SIZES.includes(w.frameCount)?w.frameCount:12;
+   customBasePose=nextBase;customClips=nextClips;action=nextAction;
+   byId("frameCount").value=String(count);const clip=currentClip();
+   activeFrame=clip?Math.max(0,Math.min(clip.frames.length-1,Number(w.activeFrame)||0)):0;
+   dirtyFrame=false;setPhase(Number.isFinite(data.phase)?data.phase:0);
+   restorePose(nextCurrent);
+  }else{
+   // Backward-compatible 2026 original single-pose JSON (degrees XYZ).
+   if(!data.bones||typeof data.bones!=="object")throw Error("Thiếu khớp pose cũ.");
+   const old=grabPose(),bones=Object.create(null);
+   for(const name of jointNames){
+    const angles=data.bones[name];
+    if(!Array.isArray(angles)||angles.length!==3||angles.some(n=>typeof n!=="number"||!Number.isFinite(n)||Math.abs(n)>180))
+     throw Error("Góc khớp "+name+" không hợp lệ.");
+    bones[name]=angles;
+   }
+   const cleaned=cleanPose({...old,bones},jointNames);
+   customBasePose=null;customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
+   action="idle";setPhase(0);restorePose(cleaned);
+  }
+  document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===action));
+  refreshTimeline();status.textContent="✓ Đã nạp pose và tất cả frame sửa đã lưu. Khóa giới hạn khớp vẫn theo trạng thái hiện tại.";
+ }catch(err){status.textContent="Không thể nạp JSON: "+err.message;}finally{e.target.value="";}
 });
 function resize(){const r=viewport.getBoundingClientRect();const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(viewport);resize();
@@ -416,44 +600,52 @@ byId("png").addEventListener("click",()=>{
  grid.visible=true;floor.visible=true;helper.visible=true;
  status.textContent="Đã lưu PNG 480 × 480 nền trong suốt. Ảnh tham khảo, chưa phải sprite game.";
 });
-// Deterministic 12-frame owner-review export, anchored to a fixed 3/4 camera.
-function exportIdleSheet(tile){
- const cols=tile===80?12:4, rows=tile===80?1:3;
+// Fixed camera and grounded frame spacing for owner review, never auto-release to game.
+function exportMotionSheet(tile,name,count){
+ if(!FRAME_SIZES.includes(count)){status.textContent="Cần clip 6/8/12 frame.";return;}
+ commitFrameIfDirty();
+ const cols=tile===80?count:Math.min(4,count),rows=Math.ceil(count/cols);
  const sheet=document.createElement("canvas");sheet.width=cols*tile;sheet.height=rows*tile;
- const ctx=sheet.getContext("2d");if(!ctx){status.textContent="Trình duyệt không tạo được canvas.";return;}
- const size=renderer.getSize(new THREE.Vector2()),oldPixelRatio=renderer.getPixelRatio();
- const oldScale=spine.scale.clone(),oldRootY=root.position.y;
- const oldRot=Object.fromEntries(Object.entries(joints).map(([id,b])=>[id,b.rotation.clone()]));
- const wasPlaying=playing;
+ const ctx=sheet.getContext("2d");if(!ctx)return;
+ const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
+ const saved=copyPose(grabPose()),wasPlaying=playing;
  pause();grid.visible=false;floor.visible=false;helper.visible=false;
- const exportCam=new THREE.OrthographicCamera(-1.66,1.66,1.66,-1.66,.1,50);
- exportCam.position.set(4.5,2.25,7);exportCam.lookAt(0,1.48,0);exportCam.updateProjectionMatrix();
+ const camera=new THREE.OrthographicCamera(-1.66,1.66,1.66,-1.66,.1,50);
+ camera.position.set(4.5,2.25,7);camera.lookAt(0,1.48,0);camera.updateProjectionMatrix();
  try{
   renderer.setPixelRatio(1);renderer.setSize(tile,tile,false);
-  for(let i=0;i<12;i++){
-   idleBreath(i/12);renderer.render(scene,exportCam);
+  for(let i=0;i<count;i++){
+   restorePose(motionPose(name,i/count),false);
+   renderer.render(scene,camera);
    ctx.drawImage(renderer.domElement,(i%cols)*tile,Math.floor(i/cols)*tile,tile,tile);
   }
   const a=document.createElement("a");a.href=sheet.toDataURL("image/png");
-  a.download=tile===80?"beast-base-idle12-80px-DRAFT.png":"beast-base-idle12-review-480px-DRAFT.png";a.click();
-  status.textContent="Đã xuất 12 khung hình Idle ("+tile+"px mỗi khung). Bản dựng 3D nháp, CHƯA thay sprite game.";
- }catch(e){status.textContent="Không xuất được Idle12: "+e.message;}
+  a.download="beast-"+name+"-"+count+"f-"+tile+"px-DRAFT.png";a.click();
+  status.textContent="✓ Xuất "+count+" frame "+name+" ("+tile+"px) để duyệt; chưa đưa vào game.";
+ }catch(err){status.textContent="Không xuất được atlas: "+err.message;}
  finally{
-  renderer.setPixelRatio(oldPixelRatio);renderer.setSize(size.x,size.y,false);
-  grid.visible=true;floor.visible=true;helper.visible=!wasPlaying;
-  spine.scale.copy(oldScale);root.position.y=oldRootY;
-  for(const [id,rotation] of Object.entries(oldRot))joints[id].rotation.copy(rotation);
-  playing=wasPlaying;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";
-  updateSliders();
+  renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);
+  grid.visible=true;floor.visible=true;restorePose(saved);
+  playing=wasPlaying;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing;
  }
 }
+function exportIdleSheet(tile){exportMotionSheet(tile,"idle",12);}
 byId("idleAtlas").addEventListener("click",()=>exportIdleSheet(480));
 byId("idleNative").addEventListener("click",()=>exportIdleSheet(80));
+byId("customAtlas").addEventListener("click",()=>{
+ if(!customBasePose)return;
+ const clip=currentClip();exportMotionSheet(80,action,clip?.frames.length||12);
+});
 selectPreset("idle");
-playing=true;byId("play").textContent="Ⅱ Tạm dừng";helper.visible=false;
+playing=true;byId("play").textContent="Ⅱ Tạm dừng";helper.visible=false;refreshTimeline();
 function animate(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(playing){phase=(phase+dt*speed/(action==="idle"?2.0:1.15))%1;poseFor(action,phase);byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";}
+ if(playing){
+  phase=(phase+dt*speed/(action==="idle"?2.0:1.15))%1;drawMotion(phase);
+  byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
+  const clip=currentClip();
+  if(clip){const i=Math.floor(phase*clip.frames.length);if(i!==activeFrame){activeFrame=i;refreshTimeline();}}
+ }
  orbit.update();renderer.render(scene,cam);requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
