@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -31,11 +31,15 @@ jobs:
                       if status!=200: raise RuntimeError('HTTP_'+str(status))
                       if name=='editor':
                           text=body.decode('utf-8')
-                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text, 'EDITOR_DEPTH_UI_MISSING'
+                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text, 'EDITOR_RUN6_UI_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
-                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text, 'EDITOR_DEPTH_JS_MISSING'
+                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text, 'EDITOR_RUN6_INTEGRATION_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
+                      elif name=='run6_js':
+                          text=body.decode('utf-8')
+                          assert 'beast-arena/run6-skeleton-template-v1' in text and 'function create(existing)' in text and 'function kneeIK' in text and 'function armFK' in text, 'RUN6_TEMPLATE_MISSING'
+                          assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'RUN6_TEMPLATE_NOT_SANITIZED'
                       elif name=='library_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-library-v1' in text and 'function exportAll' in text and 'function importAll' in text, 'LIBRARY_JS_MISSING'
