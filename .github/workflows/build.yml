@@ -426,6 +426,21 @@ jobs:
           cd game/build
           zip -qr "$GITHUB_WORKSPACE/beast-arena-web.zip" web
           zip -qr "$GITHUB_WORKSPACE/beast-arena-windows.zip" windows
+      - name: Include PUBLIC Skeleton Studio in full Pages payload (no PRIVATE Idle pixels)
+        if: steps.change-gate.outputs.skip_build != 'true' && github.event_name == 'workflow_dispatch' && inputs.deploy_pages == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s pipeline/static/skeleton-studio/index.html
+          test -s game/build/web/physics-v2/index.pck
+          if grep -Fq 'data:image/png;base64' pipeline/static/skeleton-studio/index.html; then
+            echo "::error::Public editor must never embed private Idle imagery"
+            exit 1
+          fi
+          mkdir -p game/build/web/skeleton-studio
+          cp pipeline/static/skeleton-studio/index.html game/build/web/skeleton-studio/index.html
+          test -s game/build/web/skeleton-studio/index.html
+          echo 'SKELETON_STUDIO_STATIC_ROUTE_READY /skeleton-studio/'
       - name: Upload Web game as PUBLIC GitHub Pages artifact (explicit opt-in)
         id: upload_pages
         # Only explicit manual deploy_pages=true may publish. Neither config
