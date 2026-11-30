@@ -440,9 +440,11 @@ jobs:
           mkdir -p game/build/web/skeleton-studio
           cp pipeline/static/skeleton-studio/index.html game/build/web/skeleton-studio/index.html
           cp pipeline/static/skeleton-studio/editor-v2.js game/build/web/skeleton-studio/editor-v2.js
+          cp pipeline/static/skeleton-studio/run6-template.js game/build/web/skeleton-studio/run6-template.js
           cp pipeline/static/skeleton-studio/library-v1.js game/build/web/skeleton-studio/library-v1.js
           test -s game/build/web/skeleton-studio/index.html
           test -s game/build/web/skeleton-studio/editor-v2.js
+          test -s game/build/web/skeleton-studio/run6-template.js
           test -s game/build/web/skeleton-studio/library-v1.js
           echo 'SKELETON_STUDIO_STATIC_ROUTE_READY /skeleton-studio/'
       - name: Upload Web game as PUBLIC GitHub Pages artifact (explicit opt-in)
