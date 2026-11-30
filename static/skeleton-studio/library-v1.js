@@ -292,6 +292,58 @@
       alert('Không nhân bản được: '+err.message);
     }
   }
+  // Shared agent workspaces are published as public, versioned GitHub JSON.
+  // The browser never sends credentials: importing is an explicit owner action.
+  function activeNames() {
+    if(!ready)return null;
+    const {project,character,clip}=current();
+    return {project:project.name,character:character.name,clip:clip.name};
+  }
+  function importAgentEntry(entry,doc) {
+    if(!ready)throw Error('Thư viện chưa sẵn sàng');
+    ensureDocument(doc);
+    if(!entry || !['project','character','clip'].every(k=>
+      typeof entry[k]==='string' && entry[k].trim() && entry[k].length<=90)) {
+      throw Error('Tên dự án / nhân vật / hoạt ảnh không hợp lệ');
+    }
+    if(!save(options.getCurrent()))throw Error('Không thể lưu hoạt ảnh đang mở');
+    const next=clone(meta),timestamp=now();
+    const same=(a,b)=>a.trim().toLocaleLowerCase()===b.trim().toLocaleLowerCase();
+    let project=next.projects.find(x=>same(x.name,entry.project));
+    if(!project){
+      project={id:uid('p'),name:entry.project.trim(),createdAt:timestamp};
+      next.projects.push(project);
+    }
+    let character=next.characters.find(x=>x.projectId===project.id && same(x.name,entry.character));
+    if(!character){
+      character={id:uid('c'),name:entry.character.trim(),projectId:project.id,createdAt:timestamp};
+      next.characters.push(character);
+    }
+    let clip=next.clips.find(x=>x.characterId===character.id && same(x.name,entry.clip));
+    const existing=!!clip;
+    if(!clip){
+      clip={id:uid('a'),name:entry.clip.trim(),characterId:character.id,
+        createdAt:timestamp,updatedAt:timestamp};
+      next.clips.push(clip);
+    }else {
+      clip.updatedAt=timestamp;
+    }
+    const previous=existing?getDocument(clip.id):null;
+    try {
+      saveDocument(clip.id,doc);
+      next.active={projectId:project.id,characterId:character.id,clipId:clip.id};
+      saveMeta(next);
+      options.onOpen(clone(doc));
+      info('Đã mở bản AI · '+entry.project+' / '+entry.character+' / '+entry.clip);
+      return true;
+    }catch(err) {
+      try{
+        if(previous)saveDocument(clip.id,previous);
+        else docStore.removeItem(key(clip.id));
+      }catch(restoreError){console.warn('Agent import rollback failed',restoreError);}
+      throw err;
+    }
+  }
   function snapshotAll(){
     if(!save(options.getCurrent()))throw Error('Không lưu được hoạt ảnh đang mở. Hãy xuất riêng JSON trước.');
     const projects=meta.projects.map(p=>({
@@ -466,5 +518,5 @@
       const input=e.target.files?.[0];if(input)await importAll(input);e.target.value='';
     });
   }
-  window.SkeletonLibrary={init,save,get ready(){return ready;}};
+  window.SkeletonLibrary={init,save,activeNames,importAgentEntry,get ready(){return ready;}};
 })();
