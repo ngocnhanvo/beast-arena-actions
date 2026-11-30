@@ -52,6 +52,8 @@ jobs:
                           assert 'async function rasterize' in text and 'ctx.drawImage(cache[id].img' in text, 'SKIN_DRAG_CANVAS2D_EXPORT_NOT_YET_LIVE'
                           assert 'function paintParts' in text and 'ctx.drawImage(asset.img' in text, 'SKIN_DRAG_CANVAS2D_PREVIEW_MISSING'
                           assert "if(on && !pack)" in text and 'partSelect.disabled=false' in text and 'scrollIntoView' in text, 'SKIN_DRAG_LOADING_GUARD_MISSING'
+                          assert 'for (const restPoint of Object.values(value.restJoints))' in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_FIX_MISSING'
+                          assert 'for (const value of Object.values(value.restJoints))' not in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_REGRESSION'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
