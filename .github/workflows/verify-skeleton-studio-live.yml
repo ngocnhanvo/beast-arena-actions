@@ -55,8 +55,8 @@ jobs:
                           assert 'rightElbow:{x:[0,0],y:[0,0],z:[0,155]}' in text and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in text, 'POSE_STUDIO_ELBOW_POSITIVE_SIGN_NOT_LIVE'
                           assert 'setBone("rightElbow",0,0,150)' in text and 'setBone("rightElbow",0,0,95)' in text and 'setBone("rightElbow",0,0,150-141*hit)' in text, 'POSE_STUDIO_GUARD_ARM_RESTORE_NOT_LIVE'
                           assert 'id="ikEnabled"' in text and 'data-ik-chest="right"' in text and 'data-ik-chest="left"' in text, 'POSE_STUDIO_HAND_IK_CONTROLS_NOT_LIVE'
-assert 'id="armMirrorFrame"' in text and 'id="ikKeepHandFacing"' in text and 'id="resetBothArms"' in text, 'POSE_STUDIO_ANATOMICAL_ARM_UI_NOT_LIVE'
-assert 'elbowMount.rotation.x=Math.PI;forearmMount.rotation.x=Math.PI' in text and 'setArmFrameMode(!legacyFile)' in text, 'POSE_STUDIO_MIRRORED_ARM_NOT_LIVE'
+                          assert 'id="armMirrorFrame"' in text and 'id="ikKeepHandFacing"' in text and 'id="resetBothArms"' in text, 'POSE_STUDIO_ANATOMICAL_ARM_UI_NOT_LIVE'
+                          assert 'elbowMount.rotation.x=Math.PI;forearmMount.rotation.x=Math.PI' in text and 'setArmFrameMode(!legacyFile)' in text, 'POSE_STUDIO_MIRRORED_ARM_NOT_LIVE'
                           assert 'function onHandIKPointerDown(e)' in text and 'renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true)' in text, 'POSE_STUDIO_HAND_IK_DRAG_NOT_LIVE'
                           assert 'id="bendRight"' not in text and 'function setElbowBend(side,degree)' not in text, 'POSE_STUDIO_OLD_ELBOW_SLIDERS_LIVE'
                           assert 'const REJECTED_RIG_PROFILE=' in text and 'restoreRejectedRightElbow(pose)' in text and 'data.rigProfile===REJECTED_RIG_PROFILE' in text, 'POSE_STUDIO_CP81_IMPORT_RECOVERY_NOT_LIVE'
@@ -64,7 +64,7 @@ assert 'elbowMount.rotation.x=Math.PI;forearmMount.rotation.x=Math.PI' in text a
                       elif name=='pose_ik':
                           text=body.decode('utf-8')
                           assert 'export function solveHandIKTarget' in text and 'max=L1+L2-.002' in text and 'for(const roll of' in text, 'POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE'
-assert 'const L1=origin.distanceTo(' in text and 'mirroredElbows)?sideways.multiplyScalar(sign):sideways' in text, 'POSE_STUDIO_NEW_HINGE_IK_NOT_LIVE'
+                          assert 'const L1=origin.distanceTo(' in text and 'mirroredElbows)?sideways.multiplyScalar(sign):sideways' in text, 'POSE_STUDIO_NEW_HINGE_IK_NOT_LIVE'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')
                           assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
