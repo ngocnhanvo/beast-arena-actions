@@ -67,6 +67,7 @@ jobs:
                           assert 'function applyPartTransform' in text and 'ctx.scale(t.ratio,t.crossRatio)' in text and 'skinPartModels' in text and 'function clearPartAdjust' in text, 'STUDIO_SKIN_MODEL_SCOPED_WIDTH_LOCK_NOT_LIVE'
                           assert 'function isArtFirstIdlePack' in text and 'doc.frames.length===1' in text and 'isModelScopedPack' in text, 'IDLE_ART_FIRST_GUARD_NOT_LIVE'
                           assert 'function useFullIdleGeometry(frame,doc)' in text and 'const asset=imageForPart(id,frame,doc,index)' in text and 'const im=imageForPart(e.id,frame,doc)' in text, 'IDLE_ART_FIRST_FULL_GEOMETRY_NOT_LIVE'
+                          assert 'REST_EXACT_JOINT_SAFE_FULL_REVIEW' in text and 'return item.joint||item.full' in text, 'IDLE_ART_FIRST_JOINT_SAFE_MODE_NOT_LIVE'
                           assert 'for (const value of Object.values(value.restJoints))' not in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_REGRESSION'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':

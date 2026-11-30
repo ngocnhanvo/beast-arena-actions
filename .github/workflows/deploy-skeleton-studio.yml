@@ -69,6 +69,7 @@ jobs:
           assert src.index('04 / Sơ đồ khớp xương') < src.index('07 / Chỉnh từng mảnh da') < src.index('08 / Xuất và nhập thiết kế')
           skin=Path('static/skeleton-studio/skin-adjust.js').read_text()
           assert 'function useFullIdleGeometry' in skin and 'part.fullImage' in skin
+          assert 'REST_EXACT_JOINT_SAFE_FULL_REVIEW' in skin and 'part.jointImage' in skin
           assert 'beast-arena/local-skin-parts-pack-v1' in skin and 'function previewUpdate' in skin
           assert 'function rasterize' in skin and 'function targetFor' in skin
           assert 'function paintParts' in skin and 'ctx.drawImage(asset.img' in skin

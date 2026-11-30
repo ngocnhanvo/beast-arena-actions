@@ -98,7 +98,9 @@
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
         isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame'+
-          (pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED'?
+          (pack.artSurfaceMode==='REST_EXACT_JOINT_SAFE_FULL_REVIEW'?
+            ' · Da nối khớp V3 · NHÁP.':
+            pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED'?
             ' · Da kín khi kéo · NHÁP.':' · NHÁP.'):
         isPoseAwarePack(pack)?' · 15 lớp x 6 frame RUN6 · NHÁP.':
         isSourceOnlyPack(pack)?' · Chỉ ảnh Idle gốc, CHƯA có da RUN6.':
@@ -197,6 +199,10 @@
       if(value.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED' &&
           keys.some(id=>!isSafeImage(value.parts[id].fullImage)))
         throw Error('Bộ da Idle hoàn chỉnh thiếu ảnh phần cơ thể bị che');
+      if(value.artSurfaceMode==='REST_EXACT_JOINT_SAFE_FULL_REVIEW' &&
+          keys.some(id=>!isSafeImage(value.parts[id].fullImage) ||
+            !isSafeImage(value.parts[id].jointImage)))
+        throw Error('Bộ da Idle V3 thiếu lớp nối khớp hoặc ảnh nguồn đầy đủ');
       if(typeof value.workspaceFrameId!=='string' ||
           !/^[A-Za-z0-9_-]{1,100}$/.test(value.workspaceFrameId) ||
           typeof value.modelId!=='string' ||
@@ -298,7 +304,22 @@
         full={img:fullImg,pixels:fx.getImageData(0,0,fc.width,fc.height).data,
           width:fc.width,height:fc.height};
       }
-      return [id,{img,pixels:data,width:c.width,height:c.height,frames,full}];
+      let joint=null;
+      if(isArtFirstIdlePack(incoming) && part.jointImage) {
+        const jointImg=new Image();jointImg.src=part.jointImage;
+        try { await jointImg.decode(); }
+        catch(err) { throw Error('Không đọc được da nối khớp của '+id); }
+        if(jointImg.naturalWidth!==incoming.canvas[0] ||
+           jointImg.naturalHeight!==incoming.canvas[1])
+          throw Error('Da nối khớp '+id+' sai kích thước');
+        const jc=document.createElement('canvas');jc.width=incoming.canvas[0];jc.height=incoming.canvas[1];
+        const jx=jc.getContext('2d',{willReadFrequently:true});
+        if(!jx)throw Error('Không đọc được alpha của da nối khớp');
+        jx.drawImage(jointImg,0,0);
+        joint={img:jointImg,pixels:jx.getImageData(0,0,jc.width,jc.height).data,
+          width:jc.width,height:jc.height};
+      }
+      return [id,{img,pixels:data,width:c.width,height:c.height,frames,full,joint}];
     }));
     // Never expose an empty selection or half-loaded model to the editor.
     const rebuilt=Object.fromEntries(decoded);
@@ -315,7 +336,8 @@
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
     fullPreview.checked=false;
     fullPreviewWrap.hidden=!(isArtFirstIdlePack(pack) &&
-      pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED');
+      ['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW']
+      .includes(pack.artSurfaceMode));
     referenceImage=decodedReference;referenceVisible=false;legacyCached=false;
     referenceWarning.hidden=!isSourceOnlyPack(incoming);
     updateModelIdentity();
@@ -467,7 +489,8 @@
   // the old source-visible cutouts. This does NOT constitute art approval.
   function useFullIdleGeometry(frame,doc) {
     if(!isArtFirstIdlePack(pack) ||
-       pack.artSurfaceMode!=='REST_EXACT_FULL_WHEN_MOVED')return false;
+       !['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW']
+        .includes(pack.artSurfaceMode))return false;
     if(fullPreview.checked)return true;
     const scale=sourceScale();
     const shifted=Object.entries(pack.restJoints).some(([id,rest])=>{
@@ -484,7 +507,11 @@
   }
   function imageForPart(id,frame,doc,index=doc.frames.indexOf(frame)) {
     const item=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
-    return item?.full && useFullIdleGeometry(frame,doc)?item.full:item;
+    if(isArtFirstIdlePack(pack) && item?.full) {
+      if(fullPreview.checked)return item.full;
+      if(useFullIdleGeometry(frame,doc))return item.joint||item.full;
+    }
+    return item;
   }
   function paintParts(frame,doc) {
     const ctx=paint.getContext('2d');
@@ -873,8 +900,8 @@
   fullPreview.addEventListener('change',()=>{
     draw();
     if(isArtFirstIdlePack(pack))message(fullPreview.checked?
-      'Đang xem đầy đủ 15 bề mặt ở tư thế Idle để kiểm tra phần da ẩn (NHÁP).' :
-      'Đã về bề mặt gốc chuẩn Idle; khi kéo khớp, Studio tự dùng da đầy đủ.');
+      'Đang xem 15 bề mặt thô, có thể tràn ngoài người. Chỉ để kiểm tra SỬA NGUỒN, không dùng làm sprite.' :
+      'Đã về da Idle chuẩn. Khi kéo khớp Studio dùng lớp nối an toàn V3; mọi art vẫn là NHÁP.');
   });
   showRig.addEventListener('change',()=>{if(referenceVisible){paintReferenceImage();return;}setMode(enabled);draw();});
   canvas.addEventListener('pointerdown',mouseDown);

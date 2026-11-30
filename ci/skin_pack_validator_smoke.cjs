@@ -135,6 +135,12 @@ assert.ok(src.includes('const asset=imageForPart(id,frame,doc,index)'),
 assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)'),
   'Pointer alpha mask must use same art layer as preview');
 console.log('SKIN_ART_FIRST_IDLE_FULL_SURFACES_WHEN_MOVED_PASS');
+assert.ok(src.includes('REST_EXACT_JOINT_SAFE_FULL_REVIEW'),
+  'Missing safe joint envelope mode');
+assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)') &&
+  src.includes('return item.joint||item.full'),
+  'Dragged Idle art and pointer must use safe joint-specific artwork');
+console.log('SKIN_ART_FIRST_IDLE_JOINT_ENVELOPE_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
