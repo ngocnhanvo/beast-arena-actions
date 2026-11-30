@@ -537,7 +537,15 @@
 
   // Keep pointer capture on stable outer SVG while its children are redrawn.
   $('editor').addEventListener('pointerdown',e => {
-    const target=e.target.closest('[data-joint]'); if (!target) return;
+    const target=e.target.closest('[data-joint]');
+    if (!target) {
+      const bone=e.target.closest('[data-bone]');
+      if (bone && joint(bone.getAttribute('data-bone'))) {
+        selected=bone.getAttribute('data-bone');
+        render();
+      }
+      return;
+    }
     e.preventDefault();
     const id=target.getAttribute('data-joint');
     if (!joint(id)) return;
@@ -663,7 +671,7 @@
   function exportedSVG() {
     const node=scene(false,false);
     // Editor grip IDs are not necessary in an exported static document.
-    node.querySelectorAll('[data-joint]').forEach(el=>el.removeAttribute('data-joint'));
+    node.querySelectorAll('[data-joint], [data-bone]').forEach(el=>el.remove());
     return new XMLSerializer().serializeToString(node);
   }
   $('downloadSVG').onclick=()=>download(new Blob([exportedSVG()],{type:'image/svg+xml'}),
