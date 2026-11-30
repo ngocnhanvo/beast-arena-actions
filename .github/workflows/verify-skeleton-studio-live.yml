@@ -35,6 +35,9 @@ jobs:
                           assert 'frame-grid frame-strip' in text and 'class="agent-fold"' in text and 'height:100dvh' in text and 'overscroll-behavior:contain' in text, 'EDITOR_FIXED_STAGE_LAYOUT_MISSING'
                           assert 'id="quickDepthPart"' in text and 'id="quickDepthLayer"' in text and 'id="quickDepthApplyAll"' in text and 'Thứ tự mặc định từ xa đến gần' in text, 'EDITOR_QUICK_LIMB_DEPTH_UI_MISSING'
                           assert 'id="skinModeToggle"' in text and 'id="skinOverlay"' in text and 'id="skinPackFile"' in text and 'skin-adjust.js' in text and 'id="skinExportAtlas"' in text, 'EDITOR_SKIN_DRAG_UI_MISSING'
+                          assert 'id="skinPaint"' in text and 'id="skinStatus"' in text and 'id="skinReady"' in text, 'EDITOR_SKIN_MODEL_STATUS_MISSING'
+                          assert '07 / Chỉnh từng mảnh da' in text and '08 / Xuất và nhập thiết kế' in text, 'EDITOR_SKIN_SECTION_ORDER_MISSING'
+                          assert text.index('04 / Sơ đồ khớp xương') < text.index('07 / Chỉnh từng mảnh da') < text.index('08 / Xuất và nhập thiết kế'), 'EDITOR_SKIN_SECTION_SEQUENCE_BROKEN'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text and 'SkeletonStudioAgentBridge' in text, 'EDITOR_AGENT_BRIDGE_MISSING'
@@ -47,6 +50,8 @@ jobs:
                           assert 'beast-arena/local-skin-parts-pack-v1' in text and 'function previewUpdate' in text and 'function targetFor' in text, 'SKIN_DRAG_CODE_MISSING'
                           assert 'function rasterize' in text and 'skinParts' in text, 'SKIN_DRAG_EXPORT_MISSING'
                           assert 'async function rasterize' in text and 'ctx.drawImage(cache[id].img' in text, 'SKIN_DRAG_CANVAS2D_EXPORT_NOT_YET_LIVE'
+                          assert 'function paintParts' in text and 'ctx.drawImage(asset.img' in text, 'SKIN_DRAG_CANVAS2D_PREVIEW_MISSING'
+                          assert "if(on && !pack)" in text and 'partSelect.disabled=false' in text and 'scrollIntoView' in text, 'SKIN_DRAG_LOADING_GUARD_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
