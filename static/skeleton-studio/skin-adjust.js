@@ -312,22 +312,22 @@
     a.href=url;a.download=name;a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function rasterize(doc,index,px=80) {
-    return new Promise((resolve,reject)=>{
-      const frame=doc.frames[index];
-      const svg=q('svg',{xmlns:NS,viewBox:'0 0 80 80',width:80,height:80});
-      svg.append(artLayer(frame,doc,false));
-      const xml=new XMLSerializer().serializeToString(svg);
-      const url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml'}));
-      const img=new Image();
-      img.onload=()=>{
-        const c=document.createElement('canvas');c.width=px;c.height=px;
-        c.getContext('2d').drawImage(img,0,0,px,px);
-        URL.revokeObjectURL(url);resolve(c);
-      };
-      img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Không render được SVG da'));};
-      img.src=url;
-    });
+  async function rasterize(doc,index,px=80) {
+    // Draw the already-decoded PRIVATE cutouts directly to Canvas2D.
+    // SVG-as-image often drops nested <image href=data:...> resources on export.
+    const frame=doc.frames[index],c=document.createElement('canvas');
+    c.width=px;c.height=px;
+    const ctx=c.getContext('2d');ctx.scale(px/80,px/80);
+    for(const item of ordered(frame,doc)) {
+      const {t,id}=item;
+      ctx.save();
+      ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
+      ctx.rotate(t.angle);ctx.scale(t.ratio,t.ratio);
+      ctx.translate(-t.from[0],-t.from[1]);
+      ctx.drawImage(cache[id].img,0,0,pack.canvas[0],pack.canvas[1]);
+      ctx.restore();
+    }
+    return c;
   }
   function canvasBlob(c) {
     return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Không xuất được PNG')),'image/png'));
