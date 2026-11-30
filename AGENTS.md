@@ -117,3 +117,8 @@ Owner requires any authorized AI (ChatGPT, Codex, other GitHub agents) to create
 - Right sidebar order MUST be 04 skeleton, 05 selected joint, 05B depth, 06 reference, 07 skin parts, 08 export. Skin loader is a distinct quickstart bar near the canvas; toggling the mode scrolls the independent right panel to 07.
 - Preserve local-only private pack art, anatomical R/L, contact/toe/world rig, existing Studio save and export functionality. Current draft pack still lacks occluded surfaces and has no owner visual signoff; only source/HTTP gates PASS.
 - See cp00000059 and actual Pages #46400559236 / live marker verifier #46400609891. Owner autocheck:false; no engine/art tests claimed.
+
+## Skin pack TDZ regression requirement (2026-11-30)
+- Do not rename a `validatePack(value)` loop iterator to `value` in `for(const value of Object.values(value.restJoints))`: TDZ ReferenceError prevented the owner opening a legitimate PRIVATE 15-part Idle JSON. Use distinct variable `restPoint`.
+- Before any Skin Studio static release, package gate `node ci/skin_pack_validator_smoke.cjs` must PASS with synthetic public fixtures, and strict live HTTP must reject old shadowed-loop JS. Keep private source assets out of PUBLIC logs.
+- Root-cause, exact commits, terminal deploy and HTTP receipts: `docs/checkpoints/2026-11-30-00000060-skin-pack-tdz-validation-fix.md`. User art is still draft; no owner/manual acceptance or game PASS from source tests.
