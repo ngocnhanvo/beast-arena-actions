@@ -132,12 +132,12 @@ assert.ok(src.includes('function useFullIdleGeometry(frame,doc)'),
   'Missing complete-art layer switch on real Idle changes');
 assert.ok(src.includes('const asset=imageForPart(id,frame,doc,index)'),
   'Source preview and PNG exporter must share one layer decision');
-assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)'),
+assert.ok(src.includes('const im=useSoft?cache[e.id]:imageForPart(e.id,frame,doc)'),
   'Pointer alpha mask must use same art layer as preview');
 console.log('SKIN_ART_FIRST_IDLE_FULL_SURFACES_WHEN_MOVED_PASS');
 assert.ok(src.includes('REST_EXACT_JOINT_SAFE_FULL_REVIEW'),
   'Missing safe joint envelope mode');
-assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)') &&
+assert.ok(src.includes('const im=useSoft?cache[e.id]:imageForPart(e.id,frame,doc)') &&
   src.includes('return item.joint||item.full'),
   'Dragged Idle art and pointer must use safe joint-specific artwork');
 console.log('SKIN_ART_FIRST_IDLE_JOINT_ENVELOPE_PASS');
