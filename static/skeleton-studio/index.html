@@ -16,7 +16,7 @@ header strong{font-size:17px;letter-spacing:.045em}header small{display:block;co
 section{margin-bottom:25px}h2{font-size:12px;color:#9bbbe0;letter-spacing:.07em;text-transform:uppercase;margin:0 0 11px}
 p,.hint{font-size:12px;color:var(--muted);line-height:1.6}small{color:var(--muted)}
 .buttons{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.buttons>*{flex:1}.wide{width:100%;margin:5px 0}.primary{background:#2078d7;border-color:#4099ee}.danger{background:#402835;border-color:#74455a}.stack{display:grid;gap:10px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.field{display:grid;gap:4px;margin:8px 0}.checkbox{display:flex;gap:8px;align-items:center;padding:5px 0}#skinFullPreviewWrap[hidden]{display:none!important}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.field{display:grid;gap:4px;margin:8px 0}.checkbox{display:flex;gap:8px;align-items:center;padding:5px 0}#skinFullPreviewWrap[hidden],#skinSoftIdlePreviewWrap[hidden]{display:none!important}
 .frame-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:240px;overflow-y:auto;padding:3px}
 .frame{display:flex;flex-direction:column;gap:3px;min-width:0;padding:9px 4px}.frame strong{font-size:13px}.frame small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}.frame.active{outline:2px solid #70b1ff;background:#184773}
 .joint-list{display:grid;max-height:250px;overflow-y:auto;gap:3px}.joint-button{display:flex;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;min-width:0;white-space:nowrap}.joint-button span:nth-child(2){overflow:hidden;text-overflow:ellipsis}.selected-joint{border-color:#6badfb;background:#25456a}.joint-dot{width:10px;height:10px;flex:none;border-radius:50%}.contact-dot{color:#54d99e}
@@ -371,10 +371,12 @@ header{flex:0 0 auto;padding:10px 18px}
   <div class="field"><label for="skinPartSelect">Chọn mảnh cần kéo</label><select id="skinPartSelect" disabled><option value="">Chưa tải bộ da</option></select></div>
   <div class="field"><label for="skinPartRotate">Xoay mảnh da <span id="skinRotationValue">0°</span></label><input id="skinPartRotate" type="range" min="-180" max="180" value="0" step="1"></div>
   <div class="field"><label for="skinPartScale">Kích thước mảnh da <span id="skinScaleValue">1.00×</span></label><input id="skinPartScale" type="range" min="0.5" max="1.8" value="1" step=".05"></div>
+  <label class="checkbox" id="skinSoftIdlePreviewWrap" hidden><input id="skinSoftIdlePreview" type="checkbox"> Da mềm Idle (chỉ thử kéo khớp, không dùng làm sprite game)</label>
   <label class="checkbox" id="skinFullPreviewWrap" hidden><input id="skinFullPreview" type="checkbox"> Hiện đủ 15 mảnh (gồm cả phần bị che) — dùng để xem hình thể nháp khi chưa kéo</label>
   <label class="checkbox"><input id="skinShowRig" type="checkbox" checked> Hiện xương chồng lên da để đối chiếu</label>
   <div class="buttons"><button id="skinResetPart" type="button">Đặt lại mảnh</button><button id="skinExportPNG" type="button">PNG frame 80×80</button></div>
   <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON khung xương đã chỉnh</button></div>
+  <p class="hint">Idle V4: bật <b>Da mềm</b> + <b>Sửa tư thế</b> để kéo trên hình gốc liền nét. Tắt Da mềm hoặc chọn <b>Căn da</b> để chỉnh từng PNG. Đây là preview, không tạo RUN6.</p>
   <p class="hint">Ở Idle art-first V2, <b>chưa kéo</b> sẽ giữ ảnh gốc từng pixel; khi <b>dịch khớp hoặc dịch mảnh</b>, công cụ lấy da đầy đủ của cả 15 mảnh, không dùng lại mảnh bị cắt. Tắt/mở “Hiện đủ 15 mảnh” để đối chiếu phần hình thể đang nháp, chưa duyệt. Không tạo RUN6.</p>
   <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó; những điều chỉnh này đi theo <b>JSON khung xương</b>, không tự ghi vào file pack da gốc. Art đang chờ chủ dự án duyệt.</p>
  </section>
@@ -391,6 +393,7 @@ header{flex:0 0 auto;padding:10px 18px}
 <script src="./run6-template.js"></script>
 <script src="./editor-v2.js"></script>
 <script src="./agent-sync.js"></script>
+<script src="./idle-soft-v1.js"></script>
 <script src="./skin-adjust.js"></script>
 </body>
 </html>

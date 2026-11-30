@@ -70,6 +70,9 @@ jobs:
           skin=Path('static/skeleton-studio/skin-adjust.js').read_text()
           assert 'function useFullIdleGeometry' in skin and 'part.fullImage' in skin
           assert 'REST_EXACT_JOINT_SAFE_FULL_REVIEW' in skin and 'part.jointImage' in skin
+          soft=Path('static/skeleton-studio/idle-soft-v1.js').read_text()
+          assert 'window.BeastIdleSoftWarp={create}' in soft and 'fetch(' not in soft
+          assert 'idle-soft-v1.js' in src and 'id="skinSoftIdlePreview"' in src
           assert 'beast-arena/local-skin-parts-pack-v1' in skin and 'function previewUpdate' in skin
           assert 'function rasterize' in skin and 'function targetFor' in skin
           assert 'function paintParts' in skin and 'ctx.drawImage(asset.img' in skin

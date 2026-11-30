@@ -26,6 +26,7 @@
   const showRig = $('skinShowRig');
   const fullPreview = $('skinFullPreview');
   const fullPreviewWrap = $('skinFullPreviewWrap');
+  const softToggle=$('skinSoftIdlePreview'),softWrap=$('skinSoftIdlePreviewWrap');
   const size = 80;
   const labelById = {
     head:'Đầu',torso:'Thân',shorts:'Quần',
@@ -40,6 +41,7 @@
   let modelQuality = null, warningAcknowledged = false;
   let legacyCached = false, selectedFileName = '';
   let referenceImage = null, referenceVisible = false;
+  let softEngine=null;
   const clone = x => JSON.parse(JSON.stringify(x));
   const clamp = (v,lo=0,hi=80) => Math.min(hi,Math.max(lo,v));
   const round = v => Math.round(v*10)/10;
@@ -98,7 +100,9 @@
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
         isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame'+
-          (pack.artSurfaceMode==='REST_EXACT_JOINT_SAFE_FULL_REVIEW'?
+          (pack.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1'?
+            ' · Da mềm preview · NHÁP.':
+          pack.artSurfaceMode==='REST_EXACT_JOINT_SAFE_FULL_REVIEW'?
             ' · Da nối khớp V3 · NHÁP.':
             pack.artSurfaceMode==='REST_EXACT_FULL_WHEN_MOVED'?
             ' · Da kín khi kéo · NHÁP.':' · NHÁP.'):
@@ -191,6 +195,9 @@
         throw Error('Bộ phận không hợp lệ: '+id);
     }
     if(value.skinCompatibility==='ART_FIRST_IDLE_V1') {
+      if(value.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1' &&
+         !isSafeImage(value.softSourceImage))
+        throw Error('Thiếu ảnh Idle gốc để xem da mềm');
       const ids=['head','torso','shorts','leftUpper','leftFore','leftHand',
         'leftThigh','leftShin','leftFoot','rightUpper','rightFore','rightHand',
         'rightThigh','rightShin','rightFoot'];
@@ -256,6 +263,14 @@
       if(decodedReference.naturalWidth!==incoming.canvas[0] ||
          decodedReference.naturalHeight!==incoming.canvas[1])
         throw Error('Ảnh Idle gốc và kích thước canvas không khớp');
+    }
+    let loadedSoft=null;
+    if(isArtFirstIdlePack(incoming) && incoming.artSurfaceMode==='REST_EXACT_SOFT_WARP_V1'){
+      if(!window.BeastIdleSoftWarp)throw Error('Chưa tải công cụ da mềm, hãy Ctrl+F5');
+      const image=new Image();image.src=incoming.softSourceImage;
+      try { await image.decode(); }
+      catch(err){throw Error('Không mở được Idle nguồn gốc');}
+      loadedSoft=window.BeastIdleSoftWarp.create(image,incoming);
     }
     const entries=Object.entries(incoming.parts);
     message('Đang đọc '+entries.length+' mảnh da. Giữ nguyên trang trong lúc tải...');
@@ -334,10 +349,11 @@
       }
     }
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
+    softEngine=loadedSoft;softToggle.checked=!!loadedSoft;softWrap.hidden=!loadedSoft;
     fullPreview.checked=false;
     fullPreviewWrap.hidden=!(isArtFirstIdlePack(pack) &&
-      ['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW']
-      .includes(pack.artSurfaceMode));
+      ['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW',
+       'REST_EXACT_SOFT_WARP_V1'].includes(pack.artSurfaceMode));
     referenceImage=decodedReference;referenceVisible=false;legacyCached=false;
     referenceWarning.hidden=!isSourceOnlyPack(incoming);
     updateModelIdentity();
@@ -489,8 +505,8 @@
   // the old source-visible cutouts. This does NOT constitute art approval.
   function useFullIdleGeometry(frame,doc) {
     if(!isArtFirstIdlePack(pack) ||
-       !['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW']
-        .includes(pack.artSurfaceMode))return false;
+       !['REST_EXACT_FULL_WHEN_MOVED','REST_EXACT_JOINT_SAFE_FULL_REVIEW',
+         'REST_EXACT_SOFT_WARP_V1'].includes(pack.artSurfaceMode))return false;
     if(fullPreview.checked)return true;
     const scale=sourceScale();
     const shifted=Object.entries(pack.restJoints).some(([id,rest])=>{
@@ -513,11 +529,26 @@
     }
     return item;
   }
+  // Original one-frame Idle image is deformed continuously for owner preview,
+  // while the 15 independent source PNGs remain editable when this is off.
+  function softActive(frame,doc){
+    if(!softEngine || !softToggle.checked || fullPreview.checked ||
+      modeSelect.value!=='pose' || !compatibleDocument(pack,doc))return false;
+    const edits=frame.skinPartModels?.[activePackKey()]||{};
+    return !Object.values(edits).some(a=>
+      Math.abs(Number(a.dx)||0)>.01 || Math.abs(Number(a.dy)||0)>.01 ||
+      Math.abs(Number(a.rotation)||0)>.01 ||
+      Math.abs((Number(a.scale)||1)-1)>.001);
+  }
   function paintParts(frame,doc) {
     const ctx=paint.getContext('2d');
     if(!ctx)throw Error('Trình duyệt không hỗ trợ Canvas2D');
     ctx.setTransform(paint.width/80,0,0,paint.height/80,0,0);
     ctx.clearRect(0,0,80,80);
+    if(softActive(frame,doc)){
+      ctx.drawImage(softEngine.render(frame),0,0,80,80);
+      return;
+    }
     const index=doc.frames.indexOf(frame);
     for(const {id,t} of ordered(frame,doc,index)){
       const asset=imageForPart(id,frame,doc,index);
@@ -588,9 +619,12 @@
   }
   function selectAt(p,frame,doc) {
     const list=ordered(frame,doc).reverse();
+    const useSoft=softActive(frame,doc);
+    const softPoint=useSoft?softEngine.inverse(
+      p[0]*sourceScale(),p[1]*sourceScale(),frame):null;
     for(const e of list){
-      const src=inversePoint(p,e.t);
-      const im=imageForPart(e.id,frame,doc);
+      const src=useSoft?softPoint:inversePoint(p,e.t);
+      const im=useSoft?cache[e.id]:imageForPart(e.id,frame,doc);
       if(!im)continue;
       const ix=Math.floor(src[0]),iy=Math.floor(src[1]);
       if(ix<0||iy<0||ix>=im.width||iy>=im.height)continue;
@@ -751,6 +785,10 @@
     const frame=doc.frames[index],c=document.createElement('canvas');
     c.width=px;c.height=px;
     const ctx=c.getContext('2d');ctx.scale(px/80,px/80);
+    if(softActive(frame,doc)){
+      ctx.drawImage(softEngine.render(frame),0,0,80,80);
+      return c;
+    }
     for(const item of ordered(frame,doc,index)) {
       const {t,id}=item;
       const asset=imageForPart(id,frame,doc,index);
@@ -850,6 +888,7 @@
     try{localStorage.removeItem(PACK_KEY);}
     catch(err){return message('Không thể gỡ model đã lưu: '+err.message,true);}
     pack=null;cache={};modelQuality=null;warningAcknowledged=false;
+    softEngine=null;softToggle.checked=false;softWrap.hidden=true;
     fullPreview.checked=false;fullPreviewWrap.hidden=true;
     referenceImage=null;referenceVisible=false;referenceWarning.hidden=true;
     legacyCached=false;selectedFileName='';drag=null;
@@ -897,6 +936,11 @@
   $('skinExportAtlas').onclick=()=>exportPNG(true);
   $('skinExportJSON').onclick=()=>download('beast-skin-adjusted-motion.json',
     new Blob([JSON.stringify(current(),null,2)],{type:'application/json'}));
+  softToggle.addEventListener('change',()=>{
+    draw();message(softToggle.checked?
+      'Da mềm Idle gốc: chỉ là PREVIEW thử kéo khớp, chưa phải sprite đã duyệt.' :
+      'Đã chuyển về 15 lớp da để sửa từng bộ phận.');
+  });
   fullPreview.addEventListener('change',()=>{
     draw();
     if(isArtFirstIdlePack(pack))message(fullPreview.checked?

@@ -141,6 +141,9 @@ assert.ok(src.includes('const im=imageForPart(e.id,frame,doc)') &&
   src.includes('return item.joint||item.full'),
   'Dragged Idle art and pointer must use safe joint-specific artwork');
 console.log('SKIN_ART_FIRST_IDLE_JOINT_ENVELOPE_PASS');
+assert.ok(src.includes('function softActive(frame,doc)') && src.includes('softEngine.render(frame)'));
+assert.ok(src.includes('softEngine.inverse(') && src.includes('softSourceImage'));
+console.log('SKIN_IDLE_ART_FIRST_SOFT_EDITOR_ENTRY_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
