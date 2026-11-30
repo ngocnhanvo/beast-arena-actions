@@ -30,3 +30,6 @@ Complete PUBLIC deployment and strict hosted workflow to terminal, record run ID
 - These prove technical delivery of the code and preservation of original game, **not** that IK dragging works ergonomically or yields natural poses in the owner's browser; `autocheck:false` leaves interactive/visual acceptance to owner.
 
 **Trạng thái: PARTIAL — deployed and exact hosted PASS; owner manual IK pointer and hand pose approval pending.**
+
+## Superseded concurrent workflow terminal
+The old strict hosted run [#46487020033](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46487020033), triggered by the first source revision before the corrected CI markers, has also reached TERMINAL **FAILURE**. It progressed through stale-site retries and ultimately `PAGES_LIVE_POSE_IK_FAIL: POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE` because it insisted on the obsolete `const max=L1+L2-.002` declaration. Its code-contract predicate was corrected in `1ee823ab`; authoritative subsequent hosted [#46487160640](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46487160640) is terminal SUCCESS and verifies actual new HTML, IK module and unchanged game. Do not rerun old predicate. No live workflows remain pending from this handoff.
