@@ -34,20 +34,22 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <div class="app"><aside class="left">
 <section class="group"><h2>1. Chọn tư thế / động tác</h2>
 <div class="actions" id="presets">
-<button data-pose="tpose" class="active">T-pose</button><button data-pose="idle">Đứng thủ</button>
+<button data-pose="tpose">T-pose</button><button data-pose="idle" class="active">Base Idle12</button>
 <button data-pose="walk">Đi bộ</button><button data-pose="run">Chạy</button>
 <button data-pose="punch">Đấm phải</button><button data-pose="kick">Đá phải</button>
 <button data-pose="jump">Nhảy</button><button data-pose="crouch">Khụy gối</button>
-</div><p><small>Đây là chuyển động mẫu để chỉnh sửa, KHÔNG phải bộ sprite đã duyệt.</small></p></section>
+</div><p><small>Base Idle12 là bản dựng 3D theo tỉ lệ và phong cách Idle đã duyệt, chưa phải sprite mới được duyệt.</small></p></section>
 <section class="group"><h2>2. Xem chuyển động</h2>
 <button id="play" class="wide">▶ Xem động tác</button>
 <label for="phase">Chọn khoảnh khắc <span id="phaseVal" class="value">25%</span></label><input id="phase" type="range" min="0" max="100" value="25" step="1">
 <label for="speed">Tốc độ <span class="value" id="speedVal">1.0×</span></label><input id="speed" type="range" min="0.25" max="2" value="1" step=".25">
 </section>
-<section><h2>3. Lưu / xuất ảnh</h2><button id="png" class="wide">Lưu ảnh PNG 480 × 480</button><div style="height:8px"></div>
+<section><h2>3. Lưu / xuất ảnh</h2><button id="png" class="wide">Lưu ảnh tư thế PNG 480 × 480</button><div style="height:8px"></div>
+<button id="idleAtlas" class="wide">Xuất Idle12 · bảng 12 ảnh HD</button><div style="height:8px"></div>
+<button id="idleNative" class="wide">Xuất Idle12 · atlas 80px</button><div style="height:8px"></div>
 <button id="save" class="wide">Lưu tư thế JSON</button><div style="height:8px"></div>
 <button id="loadBtn" class="wide">Mở tư thế JSON đã lưu</button><input id="loadFile" type="file" accept=".json,application/json" hidden>
-<p class="license">Ảnh PNG dùng làm tài liệu tham khảo, chưa phải sprite game. JSON lưu góc 15 khớp và không chứa ảnh riêng tư.</p></section>
+<p class="license">Idle12 xuất 12 tư thế theo chu kỳ 2 giây, camera cố định và chân trụ cố định. PNG dùng để duyệt, chưa được đưa vào game; JSON lưu góc 15 khớp.</p></section>
 </aside>
 <main id="stage">
 <div id="view" aria-label="Khung xem nhân vật 3D"></div>
@@ -63,8 +65,8 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
 <div class="sep"></div>
 <button id="resetJoint" class="wide">Đưa khớp về T-pose</button></section>
-<section><h2>Hướng dẫn nhanh</h2><p>1. Nhân vật có da sẵn, không cần nhập JSON.</p><p>2. Chọn <b>Đi bộ / Chạy / Đấm</b> để xem tư thế nền.</p><p>3. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p><p>4. Chọn <b>Chính diện</b> trước khi lưu ảnh cho game 2D.</p>
-<div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Hình mannequin được dựng bằng khối 3D tạo trong mã, không sử dụng mô hình bên thứ ba hay tài nguyên game PRIVATE.</p></section>
+<section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p><p>4. Chọn <b>Chính diện</b> trước khi lưu ảnh cho game 2D.</p>
+<div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Nhân vật 3D được dựng bằng hình học gốc mới; tỉ lệ và bảng màu dựa theo phong cách Base Idle, không nhúng pixel/tài nguyên PRIVATE. Đây là concept chưa được duyệt.</p></section>
 </aside></div>
 <script type="module">
 import * as THREE from "three";
@@ -87,7 +89,8 @@ const rim=new THREE.DirectionalLight(0x9dc5ff,1.5);rim.position.set(4,4,-5);scen
 const grid=new THREE.GridHelper(12,24,0x53728c,0x31485d);grid.position.y=-.025;scene.add(grid);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(3.3,64),new THREE.MeshBasicMaterial({color:0x1b3048,transparent:true,opacity:.25,side:THREE.DoubleSide}));
 floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
-const skin=0xefb596, shorts=0x30384c, dark=0x172134;
+const skin=0xf1b18e, shorts=0x253241, dark=0x271910;
+const skinInner=0xc77c5b;
 const root=new THREE.Group();root.position.y=1.25;scene.add(root);
 const joints={}, pickMeshes=[];
 function bone(name,parent,x,y,z){const node=new THREE.Group();node.name=name;node.position.set(x,y,z);parent.add(node);joints[name]=node;return node;}
@@ -103,29 +106,68 @@ function ball(node,r,color,pos,owner,sx=1,sy=1,sz=1){
  const obj=art(node,new THREE.SphereGeometry(r,24,18),color,pos,0,owner);
  obj.scale.set(sx,sy,sz);return obj;
 }
+// New original 3D Base Idle draft: the approved 2D source is a style/proportion reference only.
+// Smooth closed-volume torso/shorts replace the earlier generic straight capsules.
+function loftGeometry(rings,facets=32){
+ const pos=[],inds=[];
+ for(const ring of rings){
+  for(let k=0;k<=facets;k++){
+   const theta=k/facets*Math.PI*2;
+   pos.push(Math.cos(theta)*ring.rx,ring.y,Math.sin(theta)*ring.rz);
+  }
+ }
+ for(let i=0;i<rings.length-1;i++){
+  for(let k=0;k<facets;k++){
+   const a=i*(facets+1)+k,b=a+facets+1;
+   inds.push(a,b,a+1,b,b+1,a+1);
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+ geo.setIndex(inds);geo.computeVertexNormals();return geo;
+}
 const spine=bone("spine",root,0,0,0);
-capsule(spine,.91,.36,skin,[0,.48,0],0,"spine");
-capsule(spine,.34,.33,shorts,[0,.08,.0],0,"spine");
-const neck=bone("neck",spine,0,.86,0);capsule(neck,.22,.17,skin,[0,.07,0],0,"neck");
-const head=bone("head",neck,0,.18,0);ball(head,.43,skin,[0,.36,0],"head",.98,1.08,.90);
+art(spine,loftGeometry([
+ {y:.04,rx:.30,rz:.25},{y:.15,rx:.32,rz:.27},
+ {y:.35,rx:.38,rz:.29},{y:.56,rx:.46,rz:.32},
+ {y:.74,rx:.48,rz:.31},{y:.85,rx:.32,rz:.26},
+ {y:.92,rx:.18,rz:.20}
+]),skin,[0,0,0],0,"spine");
+art(root,loftGeometry([
+ {y:-.22,rx:.36,rz:.31},{y:-.08,rx:.41,rz:.33},
+ {y:.10,rx:.38,rz:.30},{y:.22,rx:.31,rz:.27}
+]),shorts,[0,0,0],0,"spine");
+const neck=bone("neck",spine,0,.87,0);
+capsule(neck,.19,.16,skin,[0,.07,0],0,"neck");
+const head=bone("head",neck,0,.16,.045);
+ball(head,.51,skin,[0,.34,.08],"head",1.01,1.08,.95);
+// Distinct ears, but no eyes/nose/mouth; head remains bald and blank.
+for(const dir of [-1,1]){
+ ball(head,.18,skin,[dir*.505,.28,.06],"head",.58,.80,.39);
+ ball(head,.09,skinInner,[dir*.552,.28,.118],"head",.40,.60,.22);
+}
 for(const side of ["right","left"]){
  const dir=side==="right"?-1:1;
- const shoulder=bone(side+"Shoulder",spine,dir*.43,.76,0);
- ball(shoulder,.19,skin,[0,0,0],side+"Shoulder");
- capsule(shoulder,.55,.145,skin,[dir*.275,0,0],-dir*Math.PI/2,side+"Shoulder");
- const elbow=bone(side+"Elbow",shoulder,dir*.55,0,0);
- ball(elbow,.14,skin,[0,0,0],side+"Elbow");
- capsule(elbow,.48,.125,skin,[dir*.24,0,0],-dir*Math.PI/2,side+"Elbow");
- const wrist=bone(side+"Wrist",elbow,dir*.48,0,0);
- ball(wrist,.13,skin,[dir*.12,0,0],side+"Wrist",1.5,.95,.8);
- const hip=bone(side+"Hip",root,dir*.23,0,0);
- capsule(hip,.32,.205,shorts,[0,-.11,0],0,side+"Hip");
- capsule(hip,.61,.185,skin,[0,-.34,0],0,side+"Hip");
+ const shoulder=bone(side+"Shoulder",spine,dir*.46,.75,.015);
+ ball(shoulder,.215,skin,[0,0,0],side+"Shoulder",1.02,.97,1.0);
+ capsule(shoulder,.57,.178,skin,[dir*.285,0,0],-dir*Math.PI/2,side+"Shoulder");
+ const elbow=bone(side+"Elbow",shoulder,dir*.56,0,0);
+ ball(elbow,.162,skin,[0,0,0],side+"Elbow");
+ capsule(elbow,.46,.148,skin,[dir*.23,0,0],-dir*Math.PI/2,side+"Elbow");
+ const wrist=bone(side+"Wrist",elbow,dir*.46,0,0);
+ ball(wrist,.157,skin,[dir*.10,0,.015],side+"Wrist",1.12,1.01,.96);
+ // Soft simple knuckles, no gloves/accessories.
+ for(let k=-1;k<=1;k++)ball(wrist,.065,skin,[dir*.222,.047,k*.077],side+"Wrist",.80,.85,.90);
+ const hip=bone(side+"Hip",root,dir*.235,-.04,0);
+ capsule(hip,.40,.227,shorts,[0,-.13,0],0,side+"Hip");
+ capsule(hip,.65,.214,skin,[0,-.35,0],0,side+"Hip");
  const knee=bone(side+"Knee",hip,0,-.62,0);
- ball(knee,.162,skin,[0,0,0],side+"Knee");
- capsule(knee,.57,.142,skin,[0,-.29,0],0,side+"Knee");
+ ball(knee,.178,skin,[0,0,0],side+"Knee",1.02,1.01,1.00);
+ capsule(knee,.57,.171,skin,[0,-.28,0],0,side+"Knee");
  const ankle=bone(side+"Ankle",knee,0,-.56,0);
- ball(ankle,.155,skin,[0,-.045,.13],side+"Ankle",1.0,.65,1.7);
+ ball(ankle,.169,skin,[0,-.055,.14],side+"Ankle",1.06,.65,1.80);
+ // Five toe tips are part of the articulated bare foot; no shoes.
+ for(let j=0;j<4;j++)ball(ankle,.054,skin,[(j-1.5)*.078,-.115,.365-(j>1?.02:0)],side+"Ankle",.9,.78,1.1);
 }
 const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",rightElbow:"Khuỷu phải",rightWrist:"Bàn tay phải",leftShoulder:"Vai trái",leftElbow:"Khuỷu trái",leftWrist:"Bàn tay trái",rightHip:"Hông phải",rightKnee:"Gối phải",rightAnkle:"Bàn chân phải",leftHip:"Hông trái",leftKnee:"Gối trái",leftAnkle:"Bàn chân trái"};
 for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
@@ -133,17 +175,39 @@ const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate
 const helper=gizmo.getHelper();scene.add(helper);
 gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
 gizmo.addEventListener("objectChange",()=>{pause();updateSliders();});
-let selected="rightShoulder",userDrag=false,playing=false,action="tpose",phase=.25,last=performance.now(),speed=1;
+let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
 function chooseJoint(name){if(!joints[name])return;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
 chooseJoint(selected);
 function updateSliders(){const r=joints[selected].rotation;for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){const n=Math.round(THREE.MathUtils.radToDeg(r[key]));byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";}}
 function setBone(name,x=0,y=0,z=0){if(joints[name])joints[name].rotation.set(THREE.MathUtils.degToRad(x),THREE.MathUtils.degToRad(y),THREE.MathUtils.degToRad(z));}
-function resetAll(){for(const name of Object.keys(joints))setBone(name);root.position.y=1.25;}
-function guardPose(){setBone("rightShoulder",0,12,50);setBone("rightElbow",0,0,-105);setBone("leftShoulder",0,-12,-50);setBone("leftElbow",0,0,105);setBone("rightWrist",0,0,8);setBone("leftWrist",0,0,-8);}
+function resetAll(){for(const name of Object.keys(joints))setBone(name);spine.scale.set(1,1,1);root.position.y=1.25;}
+function guardPose(){
+ setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,150);
+ setBone("leftShoulder",-8,-25,-62);setBone("leftElbow",0,0,145);
+ setBone("rightWrist",0,0,7);setBone("leftWrist",0,0,-8);
+}
+// Wide, planted fighting stance from the approved Idle silhouette (not source pixels).
+function idleStance(){
+ guardPose();root.position.y=1.19;
+ setBone("rightHip",-28,0,-11);setBone("leftHip",-28,0,11);
+ setBone("rightKnee",53,0,0);setBone("leftKnee",53,0,0);
+ setBone("rightAnkle",-25,0,2);setBone("leftAnkle",-25,0,-2);
+ setBone("spine",3,4,-2);
+}
+function idleBreath(t){
+ idleStance();
+ const breathe=(1-Math.cos(t*Math.PI*2))*.5;
+ // The pelvis and leg angles remain constant: breathing never lifts/slides feet.
+ spine.scale.set(1+.010*breathe,1+.017*breathe,1+.022*breathe);
+ setBone("spine",3+1.3*breathe,4+1*breathe,-2+.6*breathe);
+ setBone("neck",-1.2*breathe);
+ setBone("rightShoulder",-7,28,65+.8*breathe);
+ setBone("leftShoulder",-8,-25,-62-.8*breathe);
+}
 function poseFor(name,t){
  resetAll();
  const angle=Math.sin(t*Math.PI*2),lift=Math.sin(t*Math.PI),stride=Math.cos(t*Math.PI*2);
- if(name==="idle"){guardPose();setBone("spine",Math.sin(t*Math.PI*2)*2);root.position.y+=.018*angle;}
+ if(name==="idle"){idleBreath(t);}
  if(name==="walk"||name==="run"){
   const a=name==="run"?52:29, k=name==="run"?67:34;
   setBone("rightHip",-a*angle);setBone("leftHip",a*angle);
@@ -164,7 +228,7 @@ function selectPreset(name){
  byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
  poseFor(name,phase);
  document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===name));
- status.textContent="Đã chọn "+({tpose:"T-pose",idle:"Đứng thủ",walk:"Đi bộ",run:"Chạy",punch:"Đấm phải",kick:"Đá phải",jump:"Nhảy",crouch:"Khụy gối"})[name]+". Bấm vào khớp trên nhân vật để chỉnh.";
+ status.textContent="Đã chọn "+({tpose:"T-pose",idle:"Base Idle12 · đứng thở",walk:"Đi bộ",run:"Chạy",punch:"Đấm phải",kick:"Đá phải",jump:"Nhảy",crouch:"Khụy gối"})[name]+". Bấm vào khớp trên nhân vật để chỉnh.";
 }
 document.querySelectorAll("[data-pose]").forEach(el=>el.addEventListener("click",()=>selectPreset(el.dataset.pose)));
 byId("play").addEventListener("click",()=>{playing=!playing;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing;});
@@ -215,10 +279,44 @@ byId("png").addEventListener("click",()=>{
  grid.visible=true;floor.visible=true;helper.visible=true;
  status.textContent="Đã lưu PNG 480 × 480 nền trong suốt. Ảnh tham khảo, chưa phải sprite game.";
 });
-selectPreset("tpose");
+// Deterministic 12-frame owner-review export, anchored to a fixed 3/4 camera.
+function exportIdleSheet(tile){
+ const cols=tile===80?12:4, rows=tile===80?1:3;
+ const sheet=document.createElement("canvas");sheet.width=cols*tile;sheet.height=rows*tile;
+ const ctx=sheet.getContext("2d");if(!ctx){status.textContent="Trình duyệt không tạo được canvas.";return;}
+ const size=renderer.getSize(new THREE.Vector2()),oldPixelRatio=renderer.getPixelRatio();
+ const oldScale=spine.scale.clone(),oldRootY=root.position.y;
+ const oldRot=Object.fromEntries(Object.entries(joints).map(([id,b])=>[id,b.rotation.clone()]));
+ const wasPlaying=playing;
+ pause();grid.visible=false;floor.visible=false;helper.visible=false;
+ const exportCam=new THREE.OrthographicCamera(-1.66,1.66,1.66,-1.66,.1,50);
+ exportCam.position.set(4.5,2.25,7);exportCam.lookAt(0,1.48,0);exportCam.updateProjectionMatrix();
+ try{
+  renderer.setPixelRatio(1);renderer.setSize(tile,tile,false);
+  for(let i=0;i<12;i++){
+   idleBreath(i/12);renderer.render(scene,exportCam);
+   ctx.drawImage(renderer.domElement,(i%cols)*tile,Math.floor(i/cols)*tile,tile,tile);
+  }
+  const a=document.createElement("a");a.href=sheet.toDataURL("image/png");
+  a.download=tile===80?"beast-base-idle12-80px-DRAFT.png":"beast-base-idle12-review-480px-DRAFT.png";a.click();
+  status.textContent="Đã xuất 12 khung hình Idle ("+tile+"px mỗi khung). Bản dựng 3D nháp, CHƯA thay sprite game.";
+ }catch(e){status.textContent="Không xuất được Idle12: "+e.message;}
+ finally{
+  renderer.setPixelRatio(oldPixelRatio);renderer.setSize(size.x,size.y,false);
+  grid.visible=true;floor.visible=true;helper.visible=!wasPlaying;
+  spine.scale.copy(oldScale);root.position.y=oldRootY;
+  for(const [id,rotation] of Object.entries(oldRot))joints[id].rotation.copy(rotation);
+  playing=wasPlaying;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";
+  updateSliders();
+ }
+}
+byId("idleAtlas").addEventListener("click",()=>exportIdleSheet(480));
+byId("idleNative").addEventListener("click",()=>exportIdleSheet(80));
+selectPreset("idle");
+playing=true;byId("play").textContent="Ⅱ Tạm dừng";helper.visible=false;
 function animate(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(playing){phase=(phase+dt*speed/1.15)%1;poseFor(action,phase);byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";}
+ if(playing){phase=(phase+dt*speed/(action==="idle"?2.0:1.15))%1;poseFor(action,phase);byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";}
  orbit.update();renderer.render(scene,cam);requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
