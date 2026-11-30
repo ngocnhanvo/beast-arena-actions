@@ -16,3 +16,10 @@ Technical gate: current static Pages deployment copies \`static/pose-studio/inde
 Next: verify stage + publish + live workflows to TERMINAL, record SHA/run/log evidence, ask owner to open \`https://ngocnhanvo.github.io/beast-arena-actions/pose-studio/\`, compare silhouette and guard with approved Idle, then choose whether to construct licensed continuous-skinned 3D base and export production sprites.
 
 **Trạng thái: PARTIAL — 3D Base Idle12 artist DRAFT; owner review and game integration remain pending.**
+
+## TERMINAL result (2026-11-30)
+- Source art/UI: PUBLIC `e659dbb5e8d5a499b64a376501f1453317107778`. CI live contract improvement `91650c6fb82846b905182dc4910dd3928c2b4e27`.
+- Editor-only Pages [#46453938888](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46453938888): stage/publish COMPLETED SUCCESS. Static game PCK SHA unchanged.
+- New strict actual hosted [#46454086989](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46454086989): COMPLETED SUCCESS; log `PAGES_LIVE_POSE3D_PASS HTTP_200 bytes_checked=24872`, game/receipt HTTP200 and `SKELETON_STUDIO_LIVE_PASS_AND_GAME_PRESERVED`. This verifier specifically checks `idleBreath(t)`, `exportIdleSheet(tile)`, startup Idle and both export buttons; older generic hosted #46453938946 was insufficient for new Idle contract.
+- PUBLIC CI config [#46454087040](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46454087040): TERMINAL SUCCESS (Godot export intentionally skipped for docs/CI only).
+- Browser visual/real 3D skin and motion signoff: NOT RUN because owner `autocheck:false`. Approved original game untouched. **Trạng thái: PARTIAL — preview deployed; artist-owner review and sprite/game integration pending.**
