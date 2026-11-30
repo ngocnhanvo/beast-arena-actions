@@ -14,6 +14,9 @@
   const ready = $('skinReady');
   const fileInput = $('skinPackFile');
   const statusNode = $('skinStatus');
+  const sourceNode = $('skinPackSource');
+  const replaceBtn = $('skinReplacePack');
+  const clearBtn = $('skinClearPack');
   const partSelect = $('skinPartSelect');
   const modeSelect = $('skinEditMode');
   const rotate = $('skinPartRotate');
@@ -32,6 +35,7 @@
   };
   let pack = null, cache = {}, enabled = false, selected = 'rightUpper', drag = null;
   let modelQuality = null, warningAcknowledged = false;
+  let legacyCached = false, selectedFileName = '';
   const clone = x => JSON.parse(JSON.stringify(x));
   const clamp = (v,lo=0,hi=80) => Math.min(hi,Math.max(lo,v));
   const round = v => Math.round(v*10)/10;
@@ -40,6 +44,33 @@
   const isDraftPack = () => !!pack &&
     (pack.productionRenderAllowed === false ||
       /^DRAFT|VISIBLE_SOURCE_ONLY|NOT_OWNER_APPROVED/.test(pack.status||''));
+  // Recognize only the obsolete 72x88 source-crop pack, not all low-res models.
+  function isLegacyCutoutPack(value) {
+    return !!value && Array.isArray(value.canvas) &&
+      value.canvas[0]===72 && value.canvas[1]===88 &&
+      value.status==='DRAFT_ART_FAIL_NOT_PRODUCTION' &&
+      !!value.parts && Object.keys(value.parts).length===15;
+  }
+  function updateModelIdentity() {
+    clearBtn.disabled = !pack && !legacyCached;
+    if(legacyCached && !pack) {
+      sourceNode.textContent='⚠ Đang lưu bộ da CŨ 72×88 (thiếu 4 đoạn). '+
+        'Chưa bật nó. Chọn “Nạp bộ da HD mới” rồi chọn file JSON 362×362 từ ZIP mới.';
+      sourceNode.style.color='#ffd49c';
+      return;
+    }
+    if(!pack) {
+      sourceNode.textContent='Chưa chọn model. Dữ liệu xương và các frame không bị xóa.';
+      sourceNode.style.color='#c5ddf5';return;
+    }
+    const [w,h]=pack.canvas;
+    const old=isLegacyCutoutPack(pack);
+    sourceNode.textContent=(old?'⚠ BỘ DA CŨ — không phải HD. ':'Đang dùng nguồn da ')+
+      w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
+      (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
+      (old?' · Hãy nạp JSON 362×362 mới.':isDraftPack()?' · Bản nháp, chưa duyệt.':'');
+    sourceNode.style.color=old?'#ffd49c':'#c5ddf5';
+  }
   const message = (value,bad=false) => {
     statusNode.textContent = value;
     statusNode.style.color = bad ? '#ffb7a1' :
@@ -77,7 +108,8 @@
     if(!modelQuality?.incomplete)return '';
     const names=modelQuality.sparse.map(x=>
       (labelById[x.id]||x.id)+' ('+x.painted+' px)').join(', ');
-    return 'Bộ da tách từ Idle THIẾU phần cơ thể: '+names+
+    return (isLegacyCutoutPack(pack)?'Đây là bộ da CŨ 72×88, không phải bộ HD. ':'')+
+      'Bộ da tách từ Idle THIẾU phần cơ thể: '+names+
       '. Xương vẫn đúng. Kéo thả không thể tái tạo những pixel bị che. '+
       'Cần bộ phận hoàn chỉnh để có hình đẹp.';
   }
@@ -143,6 +175,8 @@
     const rebuilt=Object.fromEntries(decoded);
     const audit=inspectModelCompleteness(rebuilt,incoming);
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
+    legacyCached=false;
+    updateModelIdentity();
     partSelect.replaceChildren();
     for(const id of Object.keys(pack.parts)) {
       const o=document.createElement('option');o.value=id;
@@ -462,6 +496,8 @@
     try {
       const data=JSON.parse(await f.text());
       await decodePack(data);
+      selectedFileName=f.name.slice(0,140);
+      updateModelIdentity();
       try{localStorage.setItem(PACK_KEY,JSON.stringify(data));}
       catch(err){message('Da đã mở, nhưng trình duyệt thiếu dung lượng để nhớ file sau khi tải lại.',true);}
       if(modelQuality?.incomplete || isDraftPack()) {
@@ -484,6 +520,24 @@
       // Allows reselecting the SAME file after a parse/decode failure.
       fileInput.value='';
     }
+  });
+  // Remove only this local skin asset; never change Skeleton Studio motions.
+  replaceBtn.addEventListener('click',()=>fileInput.click());
+  clearBtn.addEventListener('click',()=>{
+    if(!pack && !legacyCached)return;
+    if(!confirm('Gỡ bộ da đang lưu trên trình duyệt này? '+
+      'Các Project, Character, Animation và khớp xương sẽ được giữ nguyên.'))return;
+    try{localStorage.removeItem(PACK_KEY);}
+    catch(err){return message('Không thể gỡ model đã lưu: '+err.message,true);}
+    pack=null;cache={};modelQuality=null;warningAcknowledged=false;
+    legacyCached=false;selectedFileName='';drag=null;
+    setMode(false);
+    partSelect.replaceChildren();partSelect.disabled=true;
+    for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
+        'skinExportPNG','skinExportAtlas','skinExportJSON'])$(id).disabled=true;
+    updateModelIdentity();
+    message('Đã gỡ bộ da lưu cục bộ. Khung xương và tất cả frame vẫn nguyên. '+
+      'Bấm “Nạp bộ da HD mới” để chọn JSON 362×362.');
   });
   toggle.addEventListener('click',()=>{
     if(!pack){
@@ -529,7 +583,16 @@
   setMode(false);
   try {
     const old=localStorage.getItem(PACK_KEY);
-    if(old)decodePack(JSON.parse(old)).then(()=>{
+    if(old) {
+      const remembered=JSON.parse(old);
+      if(isLegacyCutoutPack(remembered)) {
+        // Keep old pixels in localStorage until owner replaces/clears;
+        // refuse auto-activation, leaving all pose data untouched.
+        legacyCached=true;updateModelIdentity();setMode(false);
+        message('Trình duyệt còn nhớ bộ da cũ 72×88, đã tạm ngưng dùng. '+
+          'Bấm “Nạp bộ da HD mới” và chọn JSON 362×362 từ gói mới.');
+        ready.textContent='Da cũ 72×88 · cần thay';ready.style.color='#ffd49c';
+      } else decodePack(remembered).then(()=>{
       if(modelQuality?.incomplete || isDraftPack()) {
         setMode(false);
         message(modelQuality?.incomplete ?
@@ -540,6 +603,7 @@
         ready.style.color='#ffd49c';
       } else message('Đã tìm thấy '+Object.keys(pack.parts).length+
         ' mảnh lưu trên máy. Bấm 🎨 Bật chỉnh da để kéo.');
-    }).catch(e=>message('Model lưu trước đó không mở được: '+e.message,true));
-  } catch(e){message('Chưa có model da. Hãy chọn file riêng từ máy.');}
+      }).catch(e=>message('Model lưu trước đó không mở được: '+e.message,true));
+    } else updateModelIdentity();
+  } catch(e){message('Model da lưu trước đó không đọc được. Chọn JSON HD mới.',true);}
 })();

@@ -71,6 +71,20 @@ const hdIncomplete=inspectModelCompleteness({
 assert.equal(hdIncomplete.incomplete,true,'Hi-res sparse masks must not bypass quality warning');
 assert.equal(hdIncomplete.sparse[0].id,'leftShin');
 assert.equal(validatePack({...sample,sourcePixelsPerNativeUnit:362/80}),true);
+const oldStart=src.indexOf('  function isLegacyCutoutPack(value) {');
+const oldEnd=src.indexOf('  function updateModelIdentity() {',oldStart);
+assert.ok(oldStart>=0&&oldEnd>oldStart,'Missing old-pack cache recognizer');
+const isLegacyCutoutPack=new Function(src.slice(oldStart,oldEnd)+'\nreturn isLegacyCutoutPack;')();
+const oldModel={canvas:[72,88],status:'DRAFT_ART_FAIL_NOT_PRODUCTION',
+  parts:Object.fromEntries(Array.from({length:15},(_,i)=>['p'+i,{}]))};
+assert.equal(isLegacyCutoutPack(oldModel),true);
+assert.equal(isLegacyCutoutPack({...oldModel,canvas:[362,362]}),false);
+assert.equal(isLegacyCutoutPack({...oldModel,status:'DRAFT_SOURCE_HD'}),false);
+assert.ok(src.includes("legacyCached=true;updateModelIdentity();setMode(false)"),
+  'Old cached model must remain non-active');
+assert.ok(src.includes("localStorage.removeItem(PACK_KEY)"),
+  'Must expose targeted local skin cache removal');
+console.log('SKIN_STALE_PACK_RECOVERY_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
