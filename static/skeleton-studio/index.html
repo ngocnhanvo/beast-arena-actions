@@ -38,6 +38,10 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 .depth-legend span{display:flex;align-items:center;gap:5px}
 .depth-legend i{display:inline-block;width:10px;height:10px;border-radius:50%}
 #editor [data-bone]{cursor:pointer}
+.agent-panel{padding:12px 10px;border:1px solid #355a7c;border-radius:10px;background:#152d44}
+.agent-panel summary{cursor:pointer;color:#b8d2ff;font-weight:600;margin:12px 0;font-size:12px}
+.agent-panel details{border-top:1px solid #395370;padding-top:4px}
+.agent-panel .buttons button{font-size:12px}
 </style>
 </head>
 <body>
@@ -64,6 +68,29 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
   <div class="field"><label for="libraryImport">↑ Khôi phục thư viện từ ZIP hoặc JSON</label><input id="libraryImport" type="file" accept=".zip,.json,application/zip,application/json"></div>
   <p id="libraryStatus" role="status">Mỗi hoạt ảnh tự lưu trên máy đang sử dụng.</p>
   <p>Thư mục trên trang này lưu trong bộ nhớ trình duyệt. <b>Xuất ZIP</b> để có thư mục thật trên máy: Dự án / Nhân vật / Hoạt ảnh.json. Muốn chuyển máy hoặc bảo quản lâu dài, hãy sao lưu ZIP/JSON.</p>
+ </section>
+ <section class="agent-panel" aria-label="Workspace chung cho người và AI">
+  <h2>00B / Workspace chung với AI · GitHub</h2>
+  <p>AI có quyền GitHub có thể tạo, chỉnh, đổi hoặc xóa bộ khung trong kho JSON. Studio tải trực tiếp bản mới từ Pages, không cần ông chép file qua lại.</p>
+  <div class="field">
+   <label for="agentEntry">Workspace AI từ GitHub</label>
+   <select id="agentEntry" aria-label="Danh sách workspace AI"></select>
+  </div>
+  <div class="buttons">
+   <button id="agentOpen" class="primary">Mở bản AI</button>
+   <button id="agentRefresh">↻ Đồng bộ</button>
+  </div>
+  <label class="checkbox"><input id="agentFollow" type="checkbox"> Tự nhận thay đổi từ AI (không ghi đè khi có xung đột)</label>
+  <p id="agentStatus" role="status" aria-live="polite" class="hint">Đang đọc danh mục workspace AI...</p>
+  <details>
+   <summary>Ghi ngược lên GitHub (tùy chọn, cần quyền của ông)</summary>
+   <p>Chỉ dành cho JSON khung xương được phép công khai. Có thể dùng GitHub fine-grained token cấp riêng repo <b>beast-arena-actions</b> với quyền Contents: Read and write. Token dùng một lần trong bộ nhớ, không lưu trong trình duyệt, không đưa vào ChatGPT hay source.</p>
+   <div class="field"><label for="agentGithubToken">GitHub token (chỉ phiên ghi này)</label>
+    <input id="agentGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="Dán token của ông tại đây (không gửi trong chat)">
+   </div>
+   <button id="agentPublish" class="wide">Ghi frame đang chỉnh lên GitHub (kiểm tra xung đột)</button>
+  </details>
+  <p class="hint">Dữ liệu trong workspace GitHub là <b>PUBLIC</b>. Không đưa ảnh nhân vật riêng tư hay bí mật vào đây. Thư viện trình duyệt vẫn có bản lưu riêng và nút Xuất ZIP dự phòng.</p>
  </section>
  <section>
   <h2>01 / Danh sách frame <span id="frameTotal"></span></h2>
@@ -181,5 +208,6 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 <script src="./library-v1.js"></script>
 <script src="./run6-template.js"></script>
 <script src="./editor-v2.js"></script>
+<script src="./agent-sync.js"></script>
 </body>
 </html>
