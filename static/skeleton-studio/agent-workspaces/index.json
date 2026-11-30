@@ -1,0 +1,16 @@
+{
+  "schema": "beast-arena/skeleton-agent-workspaces-v1",
+  "version": 1,
+  "repository": "ngocnhanvo/beast-arena-actions",
+  "visibility": "public-skeleton-only",
+  "entries": [
+    {
+      "id": "beast-arena/base-character/run",
+      "project": "Beast Arena",
+      "character": "Base Character",
+      "clip": "run",
+      "path": "agent-workspaces/beast-arena/base-character/run.json",
+      "review": "POSES_NOT_YET_OWNER_APPROVED"
+    }
+  ]
+}
