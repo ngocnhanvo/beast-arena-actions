@@ -130,6 +130,7 @@ jobs:
           assert 'beast-arena/pose-studio-3d-v1' in pose and 'three@0.180.0' in pose
           assert 'id="jointLimits" checked' in pose and 'const JOINT_LIMITS=' in pose and 'function clampBone(name)' in pose
           assert 'gizmo.showX=' in pose and 'const stopped=clampBone(selected)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
+          assert 'gizmo.setSpace("local")' in pose and 'dragSession.start[axis]+dragSession.total' in pose and 'if(step>180)step-=360' in pose, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_IMPLEMENTED'
           assert len(pose)<46000, 'POSE_STUDIO_OVERSIZED'
           print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')

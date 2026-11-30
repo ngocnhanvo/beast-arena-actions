@@ -38,6 +38,7 @@ jobs:
                           assert 'selectPreset("idle");' in text and 'byId("idleAtlas")' in text and 'byId("idleNative")' in text, 'POSE_STUDIO_IDLE12_EXPORT_NOT_LIVE'
                           assert 'id="jointLimits" checked' in text and 'const JOINT_LIMITS=' in text, 'POSE_STUDIO_JOINT_SWITCH_NOT_LIVE'
                           assert 'gizmo.showX=' in text and 'function clampBone(name)' in text and 'const stopped=clampBone(selected)' in text, 'POSE_STUDIO_JOINT_HARD_STOP_NOT_LIVE'
+                          assert 'gizmo.setSpace("local")' in text and 'dragSession.start[axis]+dragSession.total' in text and 'if(step>180)step-=360' in text, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='editor':
                           text=body.decode('utf-8')

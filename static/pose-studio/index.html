@@ -62,8 +62,8 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <aside class="right">
 <section class="group"><h2>4. Chỉnh khớp trực tiếp</h2>
 <label class="limit-switch" for="jointLimits"><input type="checkbox" id="jointLimits" checked> Giới hạn khớp tự nhiên</label>
-<p class="hint">Bật: khuỷu tay và đầu gối dừng ở góc gập tối đa, không bẻ ngược. Tắt: xoay tự do cả 3 trục.</p>
-<label for="joint">Khớp đang chọn</label><select id="joint"></select><div class="limit-info" id="limitInfo" aria-live="polite">Đang áp dụng giới hạn khớp…</div>
+<p class="hint">Bật: xoay theo trục riêng của từng khớp, kéo đến giới hạn sẽ đứng yên, không vòng qua 360°. Tắt: xoay tự do cả 3 trục.</p>
+<label for="joint">Khớp đang chọn</label><select id="joint"></select><div class="limit-info" id="limitInfo" aria-live="polite">Khớp đang được bảo vệ theo trục riêng…</div>
 <label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
 <label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
@@ -238,17 +238,55 @@ function updateJointLimitUI(){
   : names[selected]+" · X/Y/Z xoay tự do ±180°.";
 }
 
-const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSize(.65);
+const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSpace("local");gizmo.setSize(.65);
 const helper=gizmo.getHelper();scene.add(helper);
+// Three.js r180 TransformControls exposes a signed gesture angle and local rotation axis.
+// Store the gesture starting Euler angles so the handle cannot wrap 360° behind a limit.
+let dragSession=null;
 gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
+gizmo.addEventListener("mouseDown",()=>{
+ pause();
+ const axis=gizmo.axis;
+ if(!jointLimitsEnabled||!joints[selected]||!["X","Y","Z"].includes(axis)){dragSession=null;return;}
+ const r=joints[selected].rotation;
+ dragSession={bone:selected,axis:axis.toLowerCase(),
+  start:{x:THREE.MathUtils.radToDeg(r.x),y:THREE.MathUtils.radToDeg(r.y),z:THREE.MathUtils.radToDeg(r.z)},
+  previousSigned:null,total:0};
+});
+gizmo.addEventListener("mouseUp",()=>{dragSession=null;});
 gizmo.addEventListener("objectChange",()=>{
  pause();
- const stopped=clampBone(selected);
+ let stopped=false;
+ if(jointLimitsEnabled&&dragSession&&dragSession.bone===selected&&gizmo.axis===dragSession.axis.toUpperCase()){
+  const axis=dragSession.axis;
+  // rotationAxis carries the sign when the in-plane handle faces the opposite camera side.
+  const orientation=Math.sign(gizmo.rotationAxis[axis])||1;
+  const signed=THREE.MathUtils.radToDeg(gizmo.rotationAngle)*orientation;
+  if(Number.isFinite(signed)){
+   if(dragSession.previousSigned===null)dragSession.total=signed;
+   else{
+    // In-plane r180 pointer rotation wraps from +180 to -180; unwrap continuously.
+    let step=signed-dragSession.previousSigned;
+    if(step>180)step-=360;
+    if(step< -180)step+=360;
+    dragSession.total+=step;
+   }
+   dragSession.previousSigned=signed;
+   const wanted=dragSession.start[axis]+dragSession.total;
+   const [low,high]=JOINT_LIMITS[selected][axis];
+   const safe=Math.max(low,Math.min(high,wanted));
+   const r=dragSession.start;
+   joints[selected].rotation.set(THREE.MathUtils.degToRad(r.x),THREE.MathUtils.degToRad(r.y),THREE.MathUtils.degToRad(r.z),"XYZ");
+   joints[selected].rotation[axis]=THREE.MathUtils.degToRad(safe);
+   stopped=Math.abs(wanted-safe)>.001;
+  }
+ }
+ stopped=clampBone(selected)||stopped;
  updateSliders();
- if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; không thể kéo vượt ngưỡng khi bật khóa.";
+ if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn, kéo tiếp sẽ đứng nguyên ở góc tối đa.";
 });
 let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
-function chooseJoint(name){if(!joints[name])return;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateJointLimitUI();updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
+function chooseJoint(name){if(!joints[name])return;dragSession=null;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateJointLimitUI();updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
 chooseJoint(selected);
 function updateSliders(){
  const r=joints[selected].rotation;
@@ -258,6 +296,7 @@ function updateSliders(){
  }
 }
 byId("jointLimits").addEventListener("change",e=>{
+ pause();dragSession=null;
  jointLimitsEnabled=e.target.checked;
  const corrected=jointLimitsEnabled?clampAllBones():0;
  updateJointLimitUI();updateSliders();
