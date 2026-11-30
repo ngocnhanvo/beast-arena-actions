@@ -154,7 +154,7 @@ jobs:
           assert 'id="ikEnabled"' in pose and 'data-ik-chest="right"' in pose and 'data-ik-chest="left"' in pose, 'POSE_STUDIO_HAND_IK_CONTROLS_MISSING'
           assert 'function onHandIKPointerDown(e)' in pose and 'renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true)' in pose, 'POSE_STUDIO_HAND_IK_DRAG_MISSING'
           ik=Path('static/pose-studio/hand-ik.js').read_text()
-          assert 'export function solveHandIKTarget' in ik and 'const max=L1+L2-.002' in ik and 'for(const roll of' in ik, 'POSE_STUDIO_2BONE_IK_MODULE_MISSING'
+          assert 'export function solveHandIKTarget' in ik and 'max=L1+L2-.002' in ik and 'for(const roll of' in ik, 'POSE_STUDIO_2BONE_IK_MODULE_MISSING'
           assert 'id="bendRight"' not in pose and 'function setElbowBend(side,degree)' not in pose, 'POSE_STUDIO_OLD_BEND_PANEL_STILL_PRESENT'
           assert 'const REJECTED_RIG_PROFILE=' in pose and 'restoreRejectedRightElbow(pose)' in pose and 'data.rigProfile===REJECTED_RIG_PROFILE' in pose, 'POSE_STUDIO_CP81_JSON_RECOVERY_MISSING'
           assert 'rigProfile:RIG_PROFILE' in pose and 'for(const frame of clip.frames)restoreOldPose(frame)' in pose, 'POSE_STUDIO_CP81_FRAME_RECOVERY_MISSING'
