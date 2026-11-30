@@ -24,9 +24,10 @@ Owner rejected fixed six-frame preset and fixed stance semantics. New tool must 
 - Private draft source PR #22 still v1 and should be reconciled in a future authorized Private write session. Public canonical Pages is the user-facing editing surface.
 
 ## Evidence and follow-up
-- PUBLIC deploy run #46360980695 initiated on workflow change; final result to check.
-- PUBLIC verify workflow triggered by source/config push; final result to check.
-- Verify /skeleton-studio/ and /skeleton-studio/editor-v2.js HTTP 200 and /physics-v2/release.json exact `fe2d0d12...`.
+- PUBLIC deploy [#46360980695](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46360980695) terminal SUCCESS, stage job 141655840924 and Pages publish job 141655912887 each successful with all steps successful. Approved Physics V2 game artifact restored without rebuild.
+- PUBLIC HTTP verify [#46361013601](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46361013601) terminal SUCCESS, job 141655939893 real live HTTP step SUCCESS for `/skeleton-studio/`, `/skeleton-studio/editor-v2.js`, `/physics-v2/` and `/physics-v2/release.json` pinned source `fe2d0d12...`.
+- Source sanity on Public HEAD: 95 referenced HTML IDs present, zero missing/duplicate DOM IDs, no `fetch()` external requests, no hardcoded old six-frame navigation, JS linked correctly.
+- Game and owner visual-art acceptance intentionally not retested (`autocheck:false`), and Private PR #22 remains unmerged.
 - Owner should manually create 7+ frames, add a custom joint, re-parent it, set distinct contacts across frames, export/import JSON, then report UI issues. Only owner may accept poses.
 
 **Trạng thái: PARTIAL — chưa hoàn tất nếu Pages/verification or owner manual acceptance pending.**
