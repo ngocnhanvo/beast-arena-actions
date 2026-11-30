@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('agent_run',root+'skeleton-studio/agent-workspaces/beast-arena/base-character/run.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -31,18 +31,36 @@ jobs:
                       if status!=200: raise RuntimeError('HTTP_'+str(status))
                       if name=='editor':
                           text=body.decode('utf-8')
-                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text, 'EDITOR_RUN6_UI_MISSING'
+                          assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
-                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text, 'EDITOR_RUN6_INTEGRATION_MISSING'
+                          assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text and 'SkeletonStudioAgentBridge' in text, 'EDITOR_AGENT_BRIDGE_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/run6-skeleton-template-v1' in text and 'function create(existing)' in text and 'function kneeIK' in text and 'function armFK' in text, 'RUN6_TEMPLATE_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'RUN6_TEMPLATE_NOT_SANITIZED'
+                      elif name=='agent_js':
+                          text=body.decode('utf-8')
+                          assert 'function pollRemote' in text and 'function publishToGitHub' in text, 'AGENT_SYNC_SCRIPT_MISSING'
+                          assert 'beastArenaAgentWorkspaceV1' in text and 'api.github.com' in text, 'AGENT_SYNC_CONFLICT_GUARD_MISSING'
+                          assert 'data:image/png;base64' not in text, 'AGENT_PRIVATE_DATA_LEAK'
+                      elif name=='agent_index':
+                          import json
+                          data=json.loads(body)
+                          assert data.get('schema')=='beast-arena/skeleton-agent-workspaces-v1', 'AGENT_MANIFEST_SCHEMA_INVALID'
+                          assert data.get('visibility')=='public-skeleton-only', 'AGENT_VISIBILITY_INVALID'
+                          assert any(e.get('id')=='beast-arena/base-character/run' for e in data.get('entries',[])), 'AGENT_RUN_INDEX_MISSING'
+                      elif name=='agent_run':
+                          import json
+                          data=json.loads(body)
+                          assert data.get('schema')=='beast-arena/skeleton-studio-v2', 'AGENT_RUN_DOCUMENT_SCHEMA_INVALID'
+                          assert len(data.get('frames',[]))==6, 'AGENT_RUN_EXPECTED_SIX_FRAMES'
+                          assert [f['contacts'] for f in data['frames']]==[['rightToe'],['rightToe'],[],['leftToe'],['leftToe'],[]], 'AGENT_STANCE_IDENTITY_MISMATCH'
+                          assert data.get('review')=='POSES_NOT_YET_OWNER_APPROVED', 'AGENT_ART_APPROVAL_MUST_BE_OWNER'
                       elif name=='library_js':
                           text=body.decode('utf-8')
-                          assert 'beast-arena/skeleton-library-v1' in text and 'function exportAll' in text and 'function importAll' in text, 'LIBRARY_JS_MISSING'
+                          assert 'beast-arena/skeleton-library-v1' in text and 'function exportAll' in text and 'function importAll' in text and 'function importAgentEntry' in text and 'function activeNames' in text, 'LIBRARY_AGENT_API_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_LIBRARY_ART_LEAK'
                           assert 'data:image/png;base64' not in text, 'PUBLIC_PRIVATE_IMAGE_LEAK'
                       elif name=='game':
