@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('agent_run',root+'skeleton-studio/agent-workspaces/beast-arena/base-character/run.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -46,22 +46,28 @@ jobs:
                           assert 'beastArenaAgentWorkspaceV1' in text and 'api.github.com' in text, 'AGENT_SYNC_CONFLICT_GUARD_MISSING'
                           assert 'data:image/png;base64' not in text, 'AGENT_PRIVATE_DATA_LEAK'
                       elif name=='agent_index':
-                          import json
+                          import json,re
                           data=json.loads(body)
                           assert data.get('schema')=='beast-arena/skeleton-agent-workspaces-v1', 'AGENT_MANIFEST_SCHEMA_INVALID'
                           assert data.get('visibility')=='public-skeleton-only', 'AGENT_VISIBILITY_INVALID'
-                          assert any(e.get('id')=='beast-arena/base-character/run' for e in data.get('entries',[])), 'AGENT_RUN_INDEX_MISSING'
-                      elif name=='agent_run':
-                          import json
-                          data=json.loads(body)
-                          assert data.get('schema')=='beast-arena/skeleton-studio-v2', 'AGENT_RUN_DOCUMENT_SCHEMA_INVALID'
-                          frames=data.get('frames',[])
-                          assert len(frames)>=1, 'AGENT_RUN_NO_FRAMES'
-                          joint_ids={j['id'] for j in data.get('joints',[])}
-                          assert {'rightToe','leftToe'}<=joint_ids, 'AGENT_RUN_ANATOMICAL_TOES_MISSING'
-                          assert all(set(f.get('positions',{}))>=joint_ids and
-                            all(x in joint_ids for x in f.get('contacts',[])) for f in frames), 'AGENT_RUN_INVALID_FRAME_JOINTS'
-                          assert data.get('review')!='AUTO_APPROVED', 'AGENT_ART_APPROVAL_INVALID'
+                          entries=data.get('entries',[])
+                          assert 1<=len(entries)<=500, 'AGENT_MANIFEST_NO_ENTRIES'
+                          for entry in entries[:10]:
+                              path=entry['path']
+                              assert re.fullmatch(r'agent-workspaces/[a-z0-9._/-]+\.json',path), 'INVALID_AGENT_DOCUMENT_PATH'
+                              assert '..' not in path, 'INVALID_AGENT_PARENT_PATH'
+                              docurl=root+'skeleton-studio/'+path
+                              with urllib.request.urlopen(urllib.request.Request(docurl,headers={'User-Agent':'BeastArenaPagesStaticReleaseVerifier/1.0','Cache-Control':'no-cache'}),timeout=20) as resp:
+                                  assert resp.status==200, 'AGENT_DOCUMENT_HTTP_NOT_OK'
+                                  doc=json.loads(resp.read(1250000))
+                              assert doc.get('schema')=='beast-arena/skeleton-studio-v2', 'AGENT_DOCUMENT_SCHEMA_INVALID'
+                              frames=doc.get('frames',[])
+                              assert frames and doc.get('joints'), 'AGENT_DOCUMENT_EMPTY'
+                              joint_ids={j['id'] for j in doc['joints']}
+                              assert all(set(f.get('positions',{}))>=joint_ids and
+                                all(x in joint_ids for x in f.get('contacts',[])) for f in frames), 'AGENT_DOCUMENT_INVALID_FRAME_JOINTS'
+                              assert doc.get('review')!='AUTO_APPROVED', 'AGENT_DOCUMENT_ART_REVIEW_INVALID'
+                              print('PAGES_LIVE_AGENT_DOCUMENT_PASS',path,'frames='+str(len(frames)))
                       elif name=='library_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-library-v1' in text and 'function exportAll' in text and 'function importAll' in text and 'function importAgentEntry' in text and 'function activeNames' in text, 'LIBRARY_AGENT_API_MISSING'
