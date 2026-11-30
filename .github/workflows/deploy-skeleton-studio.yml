@@ -50,6 +50,12 @@ jobs:
           assert 'data:image/png;base64' not in library
           assert 'fetch(' not in library
           assert len(library)<45000
+          run=Path('static/skeleton-studio/run6-template.js').read_text()
+          assert 'beast-arena/run6-skeleton-template-v1' in run and 'function create(existing)' in run
+          assert 'data:image/png;base64' not in run and 'fetch(' not in run
+          assert len(run)<20000
+          assert 'run6-template.js' in src and 'id="loadRun6"' in src
+          assert 'function installRun6' in js
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
       - name: Fetch last actually approved game Pages build, no private source checkout
@@ -88,15 +94,18 @@ jobs:
           dest=out/'skeleton-studio';dest.mkdir(exist_ok=True)
           shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
           shutil.copyfile('static/skeleton-studio/editor-v2.js',dest/'editor-v2.js')
+          shutil.copyfile('static/skeleton-studio/run6-template.js',dest/'run6-template.js')
           shutil.copyfile('static/skeleton-studio/library-v1.js',dest/'library-v1.js')
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
           assert (dest/'editor-v2.js').is_file()
+          assert (dest/'run6-template.js').is_file()
           assert (dest/'library-v1.js').is_file()
           print('SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY')
           print('APPROVED_PHYSICS_V2_PCK_BYTES',before)
           print('SKELETON_STUDIO_HTML_BYTES',(dest/'index.html').stat().st_size)
           print('SKELETON_STUDIO_JS_BYTES',(dest/'editor-v2.js').stat().st_size)
+          print('RUN6_TEMPLATE_JS_BYTES',(dest/'run6-template.js').stat().st_size)
           print('SKELETON_LIBRARY_JS_BYTES',(dest/'library-v1.js').stat().st_size)
           PY
       - name: Upload complete original approved site plus new editor to Pages
