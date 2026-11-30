@@ -55,6 +55,7 @@ jobs:
                           assert 'for (const restPoint of Object.values(value.restJoints))' in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_FIX_MISSING'
                           assert 'function inspectModelCompleteness' in text and 'function modelWarning' in text, 'SKIN_PART_COMPLETENESS_GUARD_MISSING'
                           assert 'warningAcknowledged' in text and 'DRAFT_INCOMPLETE' in text and '⚠ Xem da lỗi (nháp)' in text, 'SKIN_INCOMPLETE_PREVIEW_BLOCK_MISSING'
+                          assert 'sourcePixelsPerNativeUnit' in text and 'nativePainted' in text and 'DRAFT_UNAPPROVED' in text and '⚠ Xem da HD (nháp)' in text, 'SKIN_HD_DRAFT_REVIEW_GATE_NOT_LIVE'
                           assert 'for (const value of Object.values(value.restJoints))' not in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_REGRESSION'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
