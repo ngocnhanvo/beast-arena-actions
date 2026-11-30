@@ -21,3 +21,12 @@ Only technical CI/HTTP delivery is automated. `autocheck:false`: owner visually 
 Complete PUBLIC deployment and strict hosted workflow to terminal, record run IDs and source SHA/PCK proof here. Owner opens /pose-studio/, selects Base Idle then pauses, enables IK, clicks right/left front-chest buttons and drags cyan/orange marker. Owner captures custom base, Bake 12 and corrects frame, saves/reloads JSON. If inaccurate pose or hand flipping, investigate world transform and actual screenshot, not sign-flipping the elbow again.
 
 **Trạng thái: PARTIAL — implementation in preview branch, terminal deploy and owner acceptance pending.**
+
+## Terminal deploy and failure history (2026-12-01)
+- Final PUBLIC main HEAD for actual Pages deployment: `1ee823ab58e7300c11e1b6f0ffafff2a15089569`. The preliminary feature revision was `d92b2a1b2d57194ed0b5adf0f38dd48dd642167e`.
+- First deploy [#46487019951](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46487019951) **FAIL**, during source preflight; `AssertionError: POSE_STUDIO_2BONE_IK_MODULE_MISSING`. Root cause was a brittle source-marker check demanding literal `const max=L1+L2-.002` while the valid module used `const ray=...,max=L1+L2-.002`. No game or Pages publish occurred from this run. Corrected stage and live marker to `max=L1+L2-.002` in `a3b5bff4` / `1ee823ab`.
+- Corrected editor-only Pages [#46487149783](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46487149783) **COMPLETED SUCCESS** including `PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS` and `APPROVED_PHYSICS_V2_PCK_SHA256 d2a34cf5c25a1ad369f20780902174042908db537a4d7af1a7b4b11743495626` before publish. Restored game PCK remains immutable.
+- Strict hosted [#46487160640](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46487160640) **COMPLETED SUCCESS**: 4 stale-HTML retries `POSE_STUDIO_HAND_IK_CONTROLS_NOT_LIVE` then `PAGES_LIVE_POSE3D_PASS HTTP_200 bytes_checked=62394`, `PAGES_LIVE_POSE_MOTION_PASS HTTP_200 bytes_checked=4209`, `PAGES_LIVE_POSE_IK_PASS HTTP_200 bytes_checked=3165`; game HTTP200/12954B, receipt HTTP200/372B, `SKELETON_STUDIO_LIVE_PASS_AND_GAME_PRESERVED`.
+- These prove technical delivery of the code and preservation of original game, **not** that IK dragging works ergonomically or yields natural poses in the owner's browser; `autocheck:false` leaves interactive/visual acceptance to owner.
+
+**Trạng thái: PARTIAL — deployed and exact hosted PASS; owner manual IK pointer and hand pose approval pending.**
