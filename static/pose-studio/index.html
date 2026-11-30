@@ -777,9 +777,109 @@ for(const [side,id] of [["right","handRight"],["left","handLeft"]]){
   status.textContent="Đã đổi "+(side==="right"?"tay phải":"tay trái")+" thành "+HAND_LABELS[e.target.value]+".";
  });
 }
+// Draggable IK markers use actual anatomical wrist bone positions.
+const handIKGroup=new THREE.Group();scene.add(handIKGroup);
+const handIKHandles=Object.create(null);
+for(const side of ["right","left"]){
+ const color=side==="right"?0x43cbff:0xffbb77;
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.14,18,14),
+  new THREE.MeshBasicMaterial({color,transparent:true,opacity:.45,depthTest:false}));
+ marker.renderOrder=90;marker.userData.ikSide=side;
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.16,.192,28),
+  new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthTest:false}));
+ ring.renderOrder=91;ring.raycast=()=>{};marker.add(ring);
+ handIKGroup.add(marker);handIKHandles[side]=marker;
+}
+handIKGroup.visible=false;
+let handIKEnabled=false,handIKDrag=null;
+const ikRay=new THREE.Raycaster(),ikMouse=new THREE.Vector2();
+function syncHandIKHandles(){
+ handIKGroup.visible=handIKEnabled&&!playing;
+ if(!handIKGroup.visible)return;
+ for(const side of ["right","left"]){
+  handIKHandles[side].position.copy(joints[side+"Wrist"].getWorldPosition(new THREE.Vector3()));
+  handIKHandles[side].quaternion.copy(cam.quaternion);
+ }
+}
+function applyHandIK(side,target){
+ const result=solveHandIKTarget(side,target,joints,clampBone);
+ markFrameDirty();updateSliders();syncHandIKHandles();
+ return result;
+}
+function setHandIKMode(value){
+ pause();handIKEnabled=!!value;handIKDrag=null;
+ byId("ikEnabled").checked=handIKEnabled;orbit.enabled=true;
+ gizmo.enabled=!handIKEnabled;helper.visible=!handIKEnabled;syncHandIKHandles();
+ const message=handIKEnabled?"IK bật: kéo vòng xanh ở tay phải / cam ở tay trái hoặc kéo nắm đấm.":"IK tắt: pose đã chỉnh vẫn giữ nguyên.";
+ byId("ikStatus").textContent=message;status.textContent=message;
+}
+byId("ikEnabled").addEventListener("change",e=>setHandIKMode(e.target.checked));
+document.querySelectorAll("[data-ik-chest]").forEach(button=>button.addEventListener("click",()=>{
+ setHandIKMode(true);
+ const side=button.dataset.ikChest,dir=side==="right"?-1:1;
+ spine.updateWorldMatrix(true,false);
+ const target=spine.localToWorld(new THREE.Vector3(dir*.20,.69,.65));
+ const result=applyHandIK(side,target);
+ const message=(side==="right"?"Tay phải":"Tay trái")+" → trước ngực. "+
+ (result.limited?"Đã dừng tại giới hạn gần nhất; thử chỉnh tiếp bằng vòng kéo.":"Vai và khuỷu đã gập theo mục tiêu.");
+ byId("ikStatus").textContent=message;status.textContent=message;
+}));
+function updateIKRay(e){
+ const rect=renderer.domElement.getBoundingClientRect();
+ ikMouse.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
+ ikRay.setFromCamera(ikMouse,cam);
+}
+function onHandIKPointerDown(e){
+ if(!handIKEnabled||playing||e.button!==0)return;
+ syncHandIKHandles();updateIKRay(e);
+ const markerHit=ikRay.intersectObjects([handIKHandles.right,handIKHandles.left],false);
+ let side=markerHit[0]?.object.userData.ikSide;
+ if(!side){
+  const visible=pickMeshes.filter(mesh=>{
+   if(!["rightWrist","leftWrist"].includes(mesh.userData.owner))return false;
+   for(let node=mesh;node;node=node.parent)if(!node.visible)return false;
+   return true;
+  });
+  const handHit=ikRay.intersectObjects(visible,false)[0];
+  if(handHit)side=handHit.object.userData.owner.startsWith("right")?"right":"left";
+ }
+ if(!side)return;
+ const wrist=joints[side+"Wrist"].getWorldPosition(new THREE.Vector3());
+ const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(new THREE.Vector3()),wrist);
+ const point=ikRay.ray.intersectPlane(plane,new THREE.Vector3());
+ if(!point)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ handIKDrag={side,plane,offset:wrist.clone().sub(point),pointerId:e.pointerId};
+ renderer.domElement.setPointerCapture(e.pointerId);
+ pause();orbit.enabled=false;gizmo.enabled=false;
+ byId("ikStatus").textContent="Đang kéo "+(side==="right"?"tay phải":"tay trái")+
+  " · vai và khuỷu tự di chuyển. Đổi sang góc Bên hông để chỉnh độ sâu.";
+}
+function onHandIKPointerMove(e){
+ if(!handIKDrag||e.pointerId!==handIKDrag.pointerId)return;
+ e.preventDefault();e.stopImmediatePropagation();updateIKRay(e);
+ const point=ikRay.ray.intersectPlane(handIKDrag.plane,new THREE.Vector3());
+ if(!point)return;
+ const result=applyHandIK(handIKDrag.side,point.add(handIKDrag.offset));
+ byId("ikStatus").textContent=(handIKDrag.side==="right"?"Tay phải":"Tay trái")+
+  (result.limited?" · đã chạm giới hạn, không kéo giãn hoặc bẻ ngược.":" · đang gập theo mục tiêu.")+
+  " Sai lệch "+(Number.isFinite(result.error)?result.error.toFixed(2):"—")+"m.";
+}
+function onHandIKPointerUp(e){
+ if(!handIKDrag||e.pointerId!==handIKDrag.pointerId)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ handIKDrag=null;orbit.enabled=true;gizmo.enabled=!handIKEnabled;
+ if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);
+ syncHandIKHandles();status.textContent="Đã giữ tư thế IK. Có thể Đặt pose làm gốc, Bake hoặc Lưu sửa frame.";
+}
+renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true);
+renderer.domElement.addEventListener("pointermove",onHandIKPointerMove,true);
+renderer.domElement.addEventListener("pointerup",onHandIKPointerUp,true);
+renderer.domElement.addEventListener("pointercancel",onHandIKPointerUp,true);
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
 renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener("pointerup",e=>{
+ if(handIKEnabled||handIKDrag){start=null;return;}
  if(userDrag||!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
  const box=renderer.domElement.getBoundingClientRect();mouse.set(((e.clientX-box.left)/box.width)*2-1,-((e.clientY-box.top)/box.height)*2+1);
  ray.setFromCamera(mouse,cam);
@@ -862,12 +962,12 @@ function resize(){const r=viewport.getBoundingClientRect();const w=Math.max(1,Ma
 new ResizeObserver(resize).observe(viewport);resize();
 byId("png").addEventListener("click",()=>{
  pause();const old=renderer.getSize(new THREE.Vector2());const aspect=cam.aspect;
- grid.visible=false;floor.visible=false;helper.visible=false;
+ grid.visible=false;floor.visible=false;helper.visible=false;handIKGroup.visible=false;
  renderer.setSize(480,480,false);cam.aspect=1;cam.updateProjectionMatrix();renderer.render(scene,cam);
  const uri=renderer.domElement.toDataURL("image/png");
  const a=document.createElement("a");a.href=uri;a.download="beast-arena-pose-3d-reference-480.png";a.click();
  renderer.setSize(old.x,old.y,false);cam.aspect=aspect;cam.updateProjectionMatrix();
- grid.visible=true;floor.visible=true;helper.visible=true;
+ grid.visible=true;floor.visible=true;helper.visible=!handIKEnabled;syncHandIKHandles();
  status.textContent="Đã lưu PNG 480 × 480 nền trong suốt. Ảnh tham khảo, chưa phải sprite game.";
 });
 // Fixed camera and grounded frame spacing for owner review, never auto-release to game.
@@ -879,7 +979,7 @@ function exportMotionSheet(tile,name,count){
  const ctx=sheet.getContext("2d");if(!ctx)return;
  const size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
  const saved=copyPose(grabPose()),wasPlaying=playing;
- pause();grid.visible=false;floor.visible=false;helper.visible=false;
+ pause();grid.visible=false;floor.visible=false;helper.visible=false;handIKGroup.visible=false;
  const camera=new THREE.OrthographicCamera(-1.66,1.66,1.66,-1.66,.1,50);
  camera.position.set(4.5,2.25,7);camera.lookAt(0,1.48,0);camera.updateProjectionMatrix();
  try{
@@ -896,7 +996,7 @@ function exportMotionSheet(tile,name,count){
  finally{
   renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);
   grid.visible=true;floor.visible=true;restorePose(saved);
-  playing=wasPlaying;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing;
+  playing=wasPlaying;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing&&!handIKEnabled;syncHandIKHandles();
  }
 }
 function exportIdleSheet(tile){exportMotionSheet(tile,"idle",12);}
@@ -916,7 +1016,8 @@ function animate(now){
   const clip=currentClip();
   if(clip){const i=Math.floor(phase*clip.frames.length);if(i!==activeFrame){activeFrame=i;refreshTimeline();}}
  }
- orbit.update();renderer.render(scene,cam);requestAnimationFrame(animate);
+ orbit.update();helper.visible=!playing&&!handIKEnabled;syncHandIKHandles();
+ renderer.render(scene,cam);requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
 </script></body></html>
