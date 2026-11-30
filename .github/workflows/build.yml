@@ -440,12 +440,14 @@ jobs:
           mkdir -p game/build/web/skeleton-studio
           cp pipeline/static/skeleton-studio/index.html game/build/web/skeleton-studio/index.html
           cp pipeline/static/skeleton-studio/editor-v2.js game/build/web/skeleton-studio/editor-v2.js
+          cp pipeline/static/skeleton-studio/skin-adjust.js game/build/web/skeleton-studio/skin-adjust.js
           cp pipeline/static/skeleton-studio/run6-template.js game/build/web/skeleton-studio/run6-template.js
           cp pipeline/static/skeleton-studio/agent-sync.js game/build/web/skeleton-studio/agent-sync.js
           cp -r pipeline/static/skeleton-studio/agent-workspaces game/build/web/skeleton-studio/agent-workspaces
           cp pipeline/static/skeleton-studio/library-v1.js game/build/web/skeleton-studio/library-v1.js
           test -s game/build/web/skeleton-studio/index.html
           test -s game/build/web/skeleton-studio/editor-v2.js
+          test -s game/build/web/skeleton-studio/skin-adjust.js
           test -s game/build/web/skeleton-studio/run6-template.js
           test -s game/build/web/skeleton-studio/agent-sync.js
           test -s game/build/web/skeleton-studio/agent-workspaces/index.json
