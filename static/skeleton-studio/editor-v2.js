@@ -586,6 +586,7 @@
     $('referenceShown').checked=showReference;
     if (refImage) $('idleThumb').src=refImage;
     renderCanvas(); warn();
+    window.dispatchEvent(new CustomEvent('beast:studio-render'));
   }
   function pointerPoint(e) {
     const area=$('editor'),rect=area.getBoundingClientRect();
@@ -843,6 +844,7 @@
   window.SkeletonStudioAgentBridge = {
     validate: valid,
     getCurrent: () => clone(data),
+    getFrameIndex: () => index,
     getLocation: () => window.SkeletonLibrary?.activeNames() || null,
     applyRemote: incoming => {
       if (!valid(incoming)) throw Error('Tài liệu agent không hợp lệ');
