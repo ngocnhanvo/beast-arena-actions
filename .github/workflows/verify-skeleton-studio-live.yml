@@ -52,7 +52,7 @@ jobs:
                           text=body.decode('utf-8')
                           assert 'beast-arena/local-skin-parts-pack-v1' in text and 'function previewUpdate' in text and 'function targetFor' in text, 'SKIN_DRAG_CODE_MISSING'
                           assert 'function rasterize' in text and 'skinParts' in text, 'SKIN_DRAG_EXPORT_MISSING'
-                          assert 'async function rasterize' in text and 'ctx.drawImage(cache[id].img' in text, 'SKIN_DRAG_CANVAS2D_EXPORT_NOT_YET_LIVE'
+                          assert 'async function rasterize' in text and 'ctx.drawImage(asset.img' in text and 'cache[id]?.frames?.[index]' in text, 'SKIN_DRAG_CANVAS2D_EXPORT_NOT_YET_LIVE'
                           assert 'function paintParts' in text and 'ctx.drawImage(asset.img' in text, 'SKIN_DRAG_CANVAS2D_PREVIEW_MISSING'
                           assert "if(on && !pack)" in text and 'partSelect.disabled=false' in text and 'scrollIntoView' in text, 'SKIN_DRAG_LOADING_GUARD_MISSING'
                           assert 'for (const restPoint of Object.values(value.restJoints))' in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_FIX_MISSING'
