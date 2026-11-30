@@ -22,8 +22,10 @@ Folders are **virtual** in browser localStorage on the current origin/device, no
 - GitHub workflow runs and owner device manual usability are acceptance evidence separate from code commit. Confirm terminal deploy and HTTP steps before declaring LIVE.
 
 ## Continue
-- Check PUBLIC standalone Pages deploy run and independent HTTP check triggered by the three-file update, record their terminal step outcomes and exact commit.
+- VERIFIED PUBLIC deploy [#46365084300](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46365084300) terminal SUCCESS. Stage job 141668845683 and Pages job 141668945252 all steps SUCCESS, including safe restored approved Godot site artifact, 3-file editor packaging, and actual Pages deployment.
+- VERIFIED independent live HTTP [#46365093885](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46365093885) terminal SUCCESS; job 141668847833 `Curl published URLs with bounded propagation retries` SUCCESS for HTML, editor JS, library JS and pinned original game/receipt.
+- Public configuration/preflight run [#46365093735](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46365093735) preflight PASS, skipped Godot/game Pages as designed.
 - Owner test: create two projects, multiple characters, Walk/Run clips, edit one, switch and return to verify independent state; export ZIP, import ZIP into clean browser / new device, verify every animation; check deletion and migration. No owner acceptance recorded yet.
 - PRIVATE draft PR #22 still older and requires separate authorized sync. No game sprite release required.
 
-**Trạng thái: PARTIAL — chưa hoàn tất nghiệm thu người dùng; build/Pages evidence to be recorded.**
+**Trạng thái: PARTIAL — Pages and real HTTP PASS; owner browser folder-switching/ZIP roundtrip and Private draft sync are still pending.**
