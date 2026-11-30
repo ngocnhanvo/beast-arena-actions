@@ -32,6 +32,7 @@ jobs:
                       if name=='editor':
                           text=body.decode('utf-8')
                           assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'
+                          assert 'frame-grid frame-strip' in text and 'class="agent-fold"' in text and 'height:100dvh' in text and 'overscroll-behavior:contain' in text, 'EDITOR_FIXED_STAGE_LAYOUT_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text and 'SkeletonStudioAgentBridge' in text, 'EDITOR_AGENT_BRIDGE_MISSING'
