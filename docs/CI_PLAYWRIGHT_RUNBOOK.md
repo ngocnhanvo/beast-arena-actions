@@ -1271,3 +1271,10 @@ python3 ci/watch_approved_sprite_release.py --public-sha "<PUBLIC_ONE_FILE_COMMI
 - Real Pages deploy [#46360980695](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46360980695) terminal SUCCESS, independent HTTP check [#46361013601](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46361013601) terminal SUCCESS. Source audit showed all 95 referenced element IDs exist and no bundled private PNG/external fetch.
 - Editor currently supports free-position branching, **not a full constrained FK/IK animation solver**. Multiple stance anchors are per-frame; actual animation art and per-device usability remain owner-review. No Kaggle workflow.
 - Pitfall: passing a static HTML HTTP 200 alone fails to detect a missing companion `.js`. Future health checks must require both files and the preserved Physics V2 release receipt. See checkpoint 00000051.
+
+## 2026-11-30 — Skeleton Studio library folders / backup
+- Public editor now adds `library-v1.js` (must load BEFORE `editor-v2.js`) with 3-level browser-local Project / Character / Animation storage. Each animation keeps separate full 80x80 skeleton JSON including dynamic joints, frame list, and stance contact anchors. Switching autosaves active clip first.
+- Export ZIP is a portable archive of real `Project/Character/Animation.json` files plus `skeleton-library-backup.json`. Import ZIP or backup JSON ADDs new folders under new identifiers; single animation JSON import still handled by editor.
+- Browsers do not let static GitHub Pages create persistent folders on the hosting server: localStorage is per browser/device, so recommend regular ZIP backups. No GitHub auth, private art, or server data upload.
+- When deploying static editor, package HTML, editor JS and library JS; check all three are HTTP 200 with expected markers while pinned original approved game receipt stays unchanged. Beware false-positive early HTTP checks against old Pages, require new library HTML and JS markers and terminal deployment.
+- See checkpoint `docs/checkpoints/2026-11-30-00000052-skeleton-project-library.md`.
