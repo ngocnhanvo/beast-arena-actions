@@ -19,7 +19,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('pose3d',root+'pose-studio/'),('pose_motion',root+'pose-studio/motion-workshop.js'),('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('soft_js',root+'skeleton-studio/idle-soft-v1.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('pose3d',root+'pose-studio/'),('pose_motion',root+'pose-studio/motion-workshop.js'),('pose_ik',root+'pose-studio/hand-ik.js'),('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('soft_js',root+'skeleton-studio/idle-soft-v1.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -54,9 +54,14 @@ jobs:
                           assert 'function updateSelectedPalmStatus()' in text and 'worldPalm.y' in text, 'POSE_STUDIO_SELECTED_WRIST_FEEDBACK_NOT_LIVE'
                           assert 'rightElbow:{x:[0,0],y:[0,0],z:[0,155]}' in text and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in text, 'POSE_STUDIO_ELBOW_POSITIVE_SIGN_NOT_LIVE'
                           assert 'setBone("rightElbow",0,0,150)' in text and 'setBone("rightElbow",0,0,95)' in text and 'setBone("rightElbow",0,0,150-141*hit)' in text, 'POSE_STUDIO_GUARD_ARM_RESTORE_NOT_LIVE'
-                          assert 'id="bendRight"' in text and 'id="bendLeft"' in text and 'function setElbowBend(side,degree)' in text, 'POSE_STUDIO_INDEPENDENT_ELBOW_SLIDERS_NOT_LIVE'
+                          assert 'id="ikEnabled"' in text and 'data-ik-chest="right"' in text and 'data-ik-chest="left"' in text, 'POSE_STUDIO_HAND_IK_CONTROLS_NOT_LIVE'
+                          assert 'function onHandIKPointerDown(e)' in text and 'renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true)' in text, 'POSE_STUDIO_HAND_IK_DRAG_NOT_LIVE'
+                          assert 'id="bendRight"' not in text and 'function setElbowBend(side,degree)' not in text, 'POSE_STUDIO_OLD_ELBOW_SLIDERS_LIVE'
                           assert 'const REJECTED_RIG_PROFILE=' in text and 'restoreRejectedRightElbow(pose)' in text and 'data.rigProfile===REJECTED_RIG_PROFILE' in text, 'POSE_STUDIO_CP81_IMPORT_RECOVERY_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
+                      elif name=='pose_ik':
+                          text=body.decode('utf-8')
+                          assert 'export function solveHandIKTarget' in text and 'const max=L1+L2-.002' in text and 'for(const roll of' in text, 'POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')
                           assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
