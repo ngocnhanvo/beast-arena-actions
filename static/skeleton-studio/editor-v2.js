@@ -569,6 +569,46 @@
   $('editor').addEventListener('pointerup',endDrag);
   $('editor').addEventListener('pointercancel',endDrag);
 
+  // The GitHub Pages server cannot mutate this user's browser-local RUN clip.
+  // The user must explicitly load the authored six-frame rig into their selected RUN clip.
+  function installRun6() {
+    const chosen=$('libraryClip')?.selectedOptions?.[0]?.textContent?.trim();
+    if(!chosen || chosen.toLocaleLowerCase()!=='run') {
+      alert('Hãy chọn hoạt ảnh "run" trong Thư viện dự án trước khi nạp mẫu.');
+      return false;
+    }
+    if(!window.BeastRun6Template) {
+      alert('Chưa tải được bộ khung xương RUN 6 frame. Hãy làm mới trang (Ctrl + F5).');
+      return false;
+    }
+    let next;
+    try {
+      next=window.BeastRun6Template.create(data);
+      if(!valid(next) || next.frames.length!==6)
+        throw Error('Bộ khung chạy không hợp lệ');
+    } catch(err) {
+      alert('Không tạo được khung chạy: '+err.message);
+      return false;
+    }
+    if(!confirm('Nạp 6 frame chạy vào "'+chosen+'"?\\n' +
+      'Toàn bộ frame hiện tại trong hoạt ảnh RUN sẽ được thay thế.\\n' +
+      'Dự án, nhân vật và các hoạt ảnh khác vẫn giữ nguyên.\\n' +
+      'Nếu có tư thế cần giữ, hãy bấm Hủy và Sao lưu ZIP trước.')) return false;
+    const previous={data,index,selected};
+    snapshot();
+    data=next; index=0; selected='hip';
+    if(!persist()) {
+      data=previous.data;index=previous.index;selected=previous.selected;
+      undo.pop();render();
+      alert('Không lưu được bộ RUN vào thư viện hiện tại; không thay đổi dữ liệu cũ.');
+      return false;
+    }
+    render();
+    $('saveStatus').textContent='Đã lưu 6 frame chạy vào hoạt ảnh RUN (chỉnh sửa được)';
+    return true;
+  }
+  $('loadRun6').onclick=installRun6;
+
   $('frames').addEventListener('click',e => {
     const b=e.target.closest('[data-frame]');
     if (b) setFrame(Number(b.dataset.frame));
