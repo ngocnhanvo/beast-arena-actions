@@ -46,6 +46,7 @@ jobs:
                           text=body.decode('utf-8')
                           assert 'beast-arena/local-skin-parts-pack-v1' in text and 'function previewUpdate' in text and 'function targetFor' in text, 'SKIN_DRAG_CODE_MISSING'
                           assert 'function rasterize' in text and 'skinParts' in text, 'SKIN_DRAG_EXPORT_MISSING'
+                          assert 'async function rasterize' in text and 'ctx.drawImage(cache[id].img' in text, 'SKIN_DRAG_CANVAS2D_EXPORT_NOT_YET_LIVE'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
