@@ -170,10 +170,31 @@
   }
   // Anatomical right/left never changes. Rendering depth is a separate dimension.
   // A segment uses its child joint ID; per-frame overrides support self-occlusion.
+  // The anatomy (R/L) is fixed, but each arm/leg has its own depth tier.
+  // Right near-camera: LEFT ARM -2 < LEFT LEG -1 < TORSO 0 <
+  // RIGHT LEG +1 < RIGHT ARM +2. Mirrored when camera is left-near.
+  // Resolve a custom joint through its ancestor so add-on bones follow the limb.
+  const DEPTH_GROUPS = {
+    rightShoulder:'rightArm',leftShoulder:'leftArm',
+    rightKnee:'rightLeg',leftKnee:'leftLeg'
+  };
+  function boneGroup(j) {
+    let at=j,remaining=data.joints.length;
+    while(at && remaining-->0) {
+      if (DEPTH_GROUPS[at.id]) return DEPTH_GROUPS[at.id];
+      at=at.parent ? joint(at.parent) : null;
+    }
+    return 'other';
+  }
   function defaultBoneLayer(j) {
-    if (j.side === 'center') return 0;
+    if (j.side === 'center' && boneGroup(j) === 'other') return 0;
     const near = data.nearSide === 'left' ? 'left' : 'right';
-    return j.side === near ? 1 : -1;
+    const far = near === 'right' ? 'left' : 'right';
+    const map = {[far+'Arm']:-2,[far+'Leg']:-1,
+      [near+'Leg']:1,[near+'Arm']:2};
+    const group=boneGroup(j);
+    if (Object.prototype.hasOwnProperty.call(map,group)) return map[group];
+    return j.side === near ? 1 : j.side === far ? -1 : 0;
   }
   function effectiveBoneLayer(j, f = frame()) {
     const own = f.boneLayers || {};
@@ -181,6 +202,40 @@
       ? own[j.id] : defaultBoneLayer(j);
   }
   const DEPTH_LABEL = {'-2':'Rất xa','-1':'Sau thân','0':'Ngang thân','1':'Trước thân','2':'Rất gần'};
+  function groupBoneIds(group) {
+    return data.joints.filter(j=>j.parent && boneGroup(j)===group).map(j=>j.id);
+  }
+  function writeGroupLayers(f,ids,choice) {
+    if (!f.boneLayers) f.boneLayers={};
+    for(const id of ids) {
+      if (choice==='auto') delete f.boneLayers[id];
+      else f.boneLayers[id]=Number(choice);
+    }
+    f.locked=false;
+    data.review='POSES_NOT_YET_OWNER_APPROVED';
+  }
+  function quickDepthSelection() {
+    const group=$('quickDepthPart').value;
+    const ids=groupBoneIds(group);
+    return {group,ids,choice:$('quickDepthLayer').value};
+  }
+  function renderQuickDepth() {
+    const {group,ids}=quickDepthSelection();
+    const el=$('quickDepthLayer');
+    const values=new Set(ids.map(id=>{
+      const f=frame();
+      return Object.prototype.hasOwnProperty.call(f.boneLayers||{},id)
+        ? String(f.boneLayers[id]):'auto';
+    }));
+    el.disabled=!ids.length;
+    el.value=!ids.length?'auto':values.size===1?[...values][0]:'mixed';
+    $('quickDepthApplyAll').disabled=!ids.length || values.size>1;
+    const near=data.nearSide==='left'?'trái (xanh)':'phải (cam)';
+    $('quickDepthHint').textContent=ids.length
+      ? 'Đang chỉnh '+ids.length+' đoạn · '+(index+1)+'/'+data.frames.length+
+        ' frame · bên gần camera: '+near
+      : 'Nhánh này chưa có đoạn xương';
+  }
   function setBoneDepth(id, choice) {
     const j = joint(id);
     if (!j || !j.parent || !['auto','-2','-1','0','1','2'].includes(choice)) return;
@@ -516,7 +571,7 @@
     el.replaceChildren(...[...view.childNodes]);
   }
   function render() {
-    renderFrames(); renderJoints(); renderFrameDetails(); renderInspector();
+    renderFrames(); renderJoints(); renderFrameDetails(); renderInspector(); renderQuickDepth();
     options($('newJointParent'),true);
     if (joint(selected)) $('newJointParent').value=selected;
     $('pinContacts').checked=pinContacts;
@@ -656,6 +711,20 @@
     change(()=>{data.nearSide=e.target.value;data.review='POSES_NOT_YET_OWNER_APPROVED';});
   });
   $('boneLayer').addEventListener('change',e=>setBoneDepth(selected,e.target.value));
+  $('quickDepthPart').addEventListener('change',renderQuickDepth);
+  $('quickDepthLayer').addEventListener('change',e=>{
+    const choice=e.target.value;
+    const {ids}=quickDepthSelection();
+    if(!ids.length || !['auto','-2','-1','0','1','2'].includes(choice))return;
+    change(()=>writeGroupLayers(frame(),ids,choice));
+  });
+  $('quickDepthApplyAll').onclick=()=>{
+    const {group,ids,choice}=quickDepthSelection();
+    if(!ids.length || !['auto','-2','-1','0','1','2'].includes(choice))return;
+    if(!confirm('Áp lớp '+(choice==='auto'?'tự động':choice)+
+      ' cho '+group+' trên CẢ '+data.frames.length+' frame?'))return;
+    change(()=>{for(const f of data.frames)writeGroupLayers(f,ids,choice);});
+  };
   $('resetFrameLayers').onclick=()=>change(()=>{
     frame().boneLayers={};frame().locked=false;
     data.review='POSES_NOT_YET_OWNER_APPROVED';
