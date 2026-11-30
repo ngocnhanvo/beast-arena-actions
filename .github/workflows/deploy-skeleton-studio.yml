@@ -1,0 +1,112 @@
+name: Beast Arena - Publish Skeleton Studio without rebuilding game
+run-name: Deploy Skeleton Studio static route (retain approved Physics V2 PCK)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-skeleton-studio.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: beast-arena-skeleton-studio-pages
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Restore approved Pages artifact and add PUBLIC skeleton editor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PUBLIC files only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify static editor has NO private artwork or remote API
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s static/skeleton-studio/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('static/skeleton-studio/index.html').read_text()
+          assert 'beast-arena/skeleton-studio-v1' in src
+          assert 'data:image/png;base64' not in src
+          assert 'iVBORw0KGgo' not in src
+          assert 'fetch(' not in src
+          assert len(src)<42000
+          print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
+          PY
+      - name: Fetch last actually approved game Pages build, no private source checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p restored
+          gh run download 46272404964 -R ngocnhanvo/beast-arena-actions \
+            -n github-pages -D restored
+          find restored -maxdepth 2 -type f -printf 'RESTORED_ARCHIVE %p %s bytes\n'
+      - name: Restore Pages files safely and add standalone HTML under new route
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import tarfile, shutil, json
+          srcs=[p for p in Path('restored').rglob('*') if p.is_file() and p.name.startswith('artifact.tar')]
+          assert len(srcs)==1, f'Expected exactly one official GitHub Pages tar archive; found {srcs}'
+          out=Path('site');out.mkdir(exist_ok=True)
+          with tarfile.open(srcs[0], mode='r:*') as tar:
+              members=tar.getmembers()
+              for member in members:
+                  p=Path(member.name)
+                  assert not p.is_absolute() and '..' not in p.parts, 'Unsafe Pages path'
+                  assert member.isfile() or member.isdir(), 'Unexpected Pages archive entry'
+              tar.extractall(out, filter='data')
+          assert (out/'physics-v2/index.html').is_file(), 'Approved game index missing'
+          assert (out/'physics-v2/index.pck').is_file(), 'Approved game PCK missing'
+          assert (out/'physics-v2/release.json').is_file(), 'Approved release receipt missing'
+          sha=(out/'physics-v2/release.json').read_text()
+          assert 'fe2d0d12b8c372d016090137d96c2c330cedcfb9' in sha, 'Source SHA differs from approved Pages baseline'
+          before=(out/'physics-v2/index.pck').stat().st_size
+          dest=out/'skeleton-studio';dest.mkdir(exist_ok=True)
+          shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
+          assert (out/'physics-v2/index.pck').stat().st_size==before
+          assert (dest/'index.html').read_text().startswith('<!doctype html>')
+          print('SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY')
+          print('APPROVED_PHYSICS_V2_PCK_BYTES',before)
+          print('SKELETON_STUDIO_HTML_BYTES',(dest/'index.html').stat().st_size)
+          PY
+      - name: Upload complete original approved site plus new editor to Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  publish:
+    name: Publish Skeleton Studio alongside unchanged game to GitHub Pages
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy complete site
+        id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Record target URL and non-game scope
+        shell: bash
+        run: |
+          echo '## Skeleton Studio published' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Editor: https://ngocnhanvo.github.io/beast-arena-actions/skeleton-studio/' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Game unchanged: https://ngocnhanvo.github.io/beast-arena-actions/physics-v2/' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Release baseline: Private fe2d0d12b8c372d016090137d96c2c330cedcfb9, restored original Pages artifact run 46272404964.' >> "$GITHUB_STEP_SUMMARY"
