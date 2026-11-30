@@ -18,9 +18,15 @@ Read AGENTS.md / docs/START_HERE.md and latest checkpoints in both repos before 
 - The local skin pack is DRAFT/ART FAIL because the single Idle pose omits hidden surfaces when limbs move. This drag tool lets the owner correct pose position and art offsets; does **not** manufacture missing surfaces, preserve pixel-perfect approved Idle on Run, or convert flattened generated images automatically to layered parts.
 - Pack content is stored in browser localStorage for convenience on that device. The Studio does not upload it, and the Public repo contains only generic JS/HTML.
 
+## Terminal release evidence
+- **Latest editor-only Pages run** [#46397647226](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46397647226) finished SUCCESS on exact source commit `540ba0144b31cae72957f0f7a93b2a8c0e8cf82f`; stage job `141775639123` PASS and publish job `141775771468` PASS. Actual stage log: `SKELETON_SKIN_ADJUST_JS_BYTES 17271`, `SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY`, approved `physics-v2/index.pck` remains 1,061,492 bytes; actual publish log: `Created deployment for 540ba0144b31cae72957f0f7a93b2a8c0e8cf82f`.
+- **Initial live verifier** [#46397647194](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46397647194) terminal SUCCESS but it saw 17,309 bytes for the *older* skin editor, before the latest Canvas2D export commit propagated; this is **not adequate** proof of latest revision despite green status. Avoid old-cache false pass.
+- **Strict fresh-asset verifier** code guard `0e87473be282`, [#46397880349](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46397880349) terminal SUCCESS, job `141776439572`. Validated the exact new Canvas2D marker `ctx.drawImage(cache[id].img`, current `PAGES_LIVE_SKIN_JS_PASS HTTP_200 bytes_checked=17271`, new editor HTML `PAGES_LIVE_EDITOR_PASS HTTP_200 bytes_checked=29398`, `PAGES_LIVE_GAME_PASS HTTP_200` and approved `PAGES_LIVE_RECEIPT_PASS HTTP_200`, followed by `SKELETON_STUDIO_LIVE_PASS_AND_GAME_PRESERVED`. Native game deployment not requested.
+- All technical HTTP/build results prove hosted source bytes and intact game receipt, **not** manual drag behavior or finished art. Owner `autocheck:false` continues to own visual and interaction acceptance.
+
 ## Evidence / owner acceptance boundary
 - Local generic JS syntax inspected via `node --check` during source authoring; no native Godot engine/visual-art acceptance tests are authorized (`autocheck:false`). The owner must assess pointer behavior and actual drag intuitiveness on their desktop.
-- GitHub editor deploy/latest strict marker run IDs: record terminal runs after receiving them, without equating code commit with published art.
+- The recorded terminal deploy and strict fresh-asset verification above establish the published editor revision; owner must still review actual drag and art quality.
 - Owner manual use: open `/skeleton-studio/`, choose run clip, open the PRIVATE `idle_parts_local_editor_pack.review.json` as local file in right panel, click the center **Sửa da kéo thả** button, choose pose vs skin offset, click a visible body part and drag, rotate/scale using controls; export PNG or JSON; undo through existing Studio. Confirm F1/F2 right toe and F4/F5 left toe don't move. Visual art approval is distinct.
 
 ## Remaining issues
@@ -28,4 +34,4 @@ Read AGENTS.md / docs/START_HERE.md and latest checkpoints in both repos before 
 - This MVP does not support automatic isolation of a single flattened AI PNG. For that, an owner must provide segmented PNG/SVG layers or use manual mask/region editing in a later scope.
 - No full IK joint-length constraint solver for manual pose drags; base contacts/identity are retained, but changes can alter bone lengths and need owner motion review. No PRIVATE game sprite replacement or deployment.
 
-**Trạng thái: PARTIAL — source/editor shipped; final Pages/HTTP proof and manual owner drag/art review pending; full vector skin source not yet approved.**
+**Trạng thái: PARTIAL — PUBLIC deploy and strict new-marker live HTTP PASS; owner's actual browser drag/skin art acceptance, full vector part quality, and optional game integration remain pending.**
