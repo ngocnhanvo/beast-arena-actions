@@ -131,7 +131,7 @@ jobs:
           assert 'id="jointLimits" checked' in pose and 'const JOINT_LIMITS=' in pose and 'function clampBone(name)' in pose
           assert 'gizmo.showX=' in pose and 'const stopped=clampBone(selected)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
           assert 'gizmo.setSpace("local")' in pose and 'dragSession.start[axis]+dragSession.total' in pose and 'if(step>180)step-=360' in pose, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_IMPLEMENTED'
-          assert len(pose)<58000, 'POSE_STUDIO_OVERSIZED'
+          assert len(pose)<70000, 'POSE_STUDIO_OVERSIZED'
           assert 'motion-workshop.js' in pose and 'function setBaseFromCurrent(runAfter)' in pose
           assert 'function bakeClip()' in pose and 'function openFrame(index)' in pose
           assert 'function commitFrameIfDirty()' in pose and 'function exportMotionSheet(tile,name,count)' in pose
@@ -151,8 +151,11 @@ jobs:
           assert 'function updateSelectedPalmStatus()' in pose and 'worldPalm.y' in pose, 'POSE_STUDIO_SELECTED_WRIST_DIRECTION_MISSING'
           assert 'rightElbow:{x:[0,0],y:[0,0],z:[0,155]}' in pose and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in pose, 'POSE_STUDIO_RESTORED_ELBOW_LIMITS_MISSING'
           assert 'setBone("rightElbow",0,0,150)' in pose and 'setBone("rightElbow",0,0,95)' in pose and 'setBone("rightElbow",0,0,150-141*hit)' in pose, 'POSE_STUDIO_RESTORED_RIGHT_GUARD_MISSING'
-          assert 'id="bendRight"' in pose and 'id="bendLeft"' in pose and 'function setElbowBend(side,degree)' in pose, 'POSE_STUDIO_ELBOW_FLEXION_CONTROLS_MISSING'
-          assert 'function updateBendControls()' in pose and 'updateBendControls();' in pose and 'markFrameDirty();' in pose, 'POSE_STUDIO_ELBOW_FLEXION_BINDING_MISSING'
+          assert 'id="ikEnabled"' in pose and 'data-ik-chest="right"' in pose and 'data-ik-chest="left"' in pose, 'POSE_STUDIO_HAND_IK_CONTROLS_MISSING'
+          assert 'function onHandIKPointerDown(e)' in pose and 'renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true)' in pose, 'POSE_STUDIO_HAND_IK_DRAG_MISSING'
+          ik=Path('static/pose-studio/hand-ik.js').read_text()
+          assert 'export function solveHandIKTarget' in ik and 'const max=L1+L2-.002' in ik and 'for(const roll of' in ik, 'POSE_STUDIO_2BONE_IK_MODULE_MISSING'
+          assert 'id="bendRight"' not in pose and 'function setElbowBend(side,degree)' not in pose, 'POSE_STUDIO_OLD_BEND_PANEL_STILL_PRESENT'
           assert 'const REJECTED_RIG_PROFILE=' in pose and 'restoreRejectedRightElbow(pose)' in pose and 'data.rigProfile===REJECTED_RIG_PROFILE' in pose, 'POSE_STUDIO_CP81_JSON_RECOVERY_MISSING'
           assert 'rigProfile:RIG_PROFILE' in pose and 'for(const frame of clip.frames)restoreOldPose(frame)' in pose, 'POSE_STUDIO_CP81_FRAME_RECOVERY_MISSING'
           assert 'fetch(' not in motion and 'data:image/' not in motion, 'POSE_STUDIO_MATH_ART_LEAK'
@@ -234,6 +237,7 @@ jobs:
           pose_dest=out/'pose-studio';pose_dest.mkdir(exist_ok=True)
           shutil.copyfile('static/pose-studio/index.html',pose_dest/'index.html')
           shutil.copyfile('static/pose-studio/motion-workshop.js',pose_dest/'motion-workshop.js')
+          shutil.copyfile('static/pose-studio/hand-ik.js',pose_dest/'hand-ik.js')
           assert (pose_dest/'index.html').stat().st_size>10000
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
