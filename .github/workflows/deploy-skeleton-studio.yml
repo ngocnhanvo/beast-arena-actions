@@ -57,9 +57,15 @@ jobs:
           assert 'run6-template.js' in src and 'id="loadRun6"' in src
           assert 'function installRun6' in js
           assert 'skin-adjust.js' in src and 'id="skinModeToggle"' in src and 'id="skinOverlay"' in src
+          assert 'id="skinPaint"' in src and 'id="skinReady"' in src and 'id="skinStatus"' in src
+          assert '07 / Chỉnh từng mảnh da' in src and '08 / Xuất và nhập thiết kế' in src
+          assert src.index('04 / Sơ đồ khớp xương') < src.index('07 / Chỉnh từng mảnh da') < src.index('08 / Xuất và nhập thiết kế')
           skin=Path('static/skeleton-studio/skin-adjust.js').read_text()
           assert 'beast-arena/local-skin-parts-pack-v1' in skin and 'function previewUpdate' in skin
           assert 'function rasterize' in skin and 'function targetFor' in skin
+          assert 'function paintParts' in skin and 'ctx.drawImage(asset.img' in skin
+          assert "if(on && !pack)" in skin and 'partSelect.disabled=false' in skin
+          assert 'skinModePanel' in skin and 'scrollIntoView' in skin
           assert 'data:image/png;base64' not in skin and 'fetch(' not in skin
           assert len(skin)<26000
           assert 'agent-sync.js' in src and 'id="agentEntry"' in src
