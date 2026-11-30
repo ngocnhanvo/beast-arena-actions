@@ -117,29 +117,29 @@
   let refImage = '', refOpacity = 30, showReference = false;
   let dragging = null;
   function load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (valid(parsed)) { data = parsed; return; }
+    if (!window.SkeletonLibrary) throw Error('Thiếu thư viện lưu trữ. Tải lại trang hoặc kiểm tra library-v1.js');
+    data = window.SkeletonLibrary.init({
+      fresh: defaultState,
+      validate: valid,
+      migrate: migrateV1,
+      getCurrent: () => data,
+      onOpen: incoming => {
+        if (!valid(incoming)) throw Error('Dữ liệu hoạt ảnh không hợp lệ');
+        data = clone(incoming);
+        index = 0;
+        selected = joint('hip') ? 'hip' : data.joints[0].id;
+        undo.length = 0; redo.length = 0;
+        render();
       }
-      const old = localStorage.getItem(OLD_KEY);
-      if (old) {
-        const migrated = migrateV1(JSON.parse(old));
-        if (valid(migrated)) {
-          data = migrated; persist();
-          $('saveStatus').textContent = 'Đã chuyển dữ liệu 6 frame cũ sang v2';
-        }
-      }
-    } catch (err) { console.warn('Skeleton Studio local migration:', err); }
+    });
   }
   function persist() {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data));
-      $('saveStatus').textContent = 'Đã lưu trên trình duyệt';
-    } catch (err) {
-      $('saveStatus').textContent = 'Bộ nhớ đầy — hãy Xuất JSON';
+    if (!window.SkeletonLibrary?.save(data)) {
+      $('saveStatus').textContent = 'KHÔNG LƯU ĐƯỢC — hãy Xuất JSON';
+      return false;
     }
+    $('saveStatus').textContent = 'Đã lưu hoạt ảnh vào thư viện';
+    return true;
   }
   function snapshot() {
     undo.push(JSON.stringify({data,index,selected}));
