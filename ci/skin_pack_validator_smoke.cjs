@@ -42,7 +42,7 @@ if(process.env.SKIN_PACK_LOCAL_PATH) {
 }
 // This is NOT a visual test: it only prevents an incomplete source mask from
 // silently being accepted as a usable finished limb. Synthetic PUBLIC pixels.
-const qualityStart=src.indexOf('  function inspectModelCompleteness(decoded) {');
+const qualityStart=src.indexOf('  function inspectModelCompleteness(decoded, incoming={}) {');
 const qualityEnd=src.indexOf('  function modelWarning() {',qualityStart);
 assert.ok(qualityStart>=0 && qualityEnd>qualityStart,'Missing model completeness gate');
 const inspectModelCompleteness = new Function(
@@ -64,6 +64,14 @@ const complete=inspectModelCompleteness({
 });
 assert.equal(complete.incomplete,false);
 assert.equal(complete.sparse.length,0);
+// A high-resolution source is measured in native 80px units, not raw 362px.
+const hdIncomplete=inspectModelCompleteness({
+  leftShin:withOpaquePixels(100)
+},{sourcePixelsPerNativeUnit:362/80});
+assert.equal(hdIncomplete.incomplete,true,'Hi-res sparse masks must not bypass quality warning');
+assert.equal(hdIncomplete.sparse[0].id,'leftShin');
+assert.equal(validatePack({...sample,sourcePixelsPerNativeUnit:362/80}),true);
+assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
 console.log('SKIN_PACK_VALIDATOR_REGRESSION_PASS');
