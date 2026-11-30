@@ -33,9 +33,12 @@ jobs:
                           text=body.decode('utf-8')
                           assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'
                           assert 'frame-grid frame-strip' in text and 'class="agent-fold"' in text and 'height:100dvh' in text and 'overscroll-behavior:contain' in text, 'EDITOR_FIXED_STAGE_LAYOUT_MISSING'
+                          assert 'id="quickDepthPart"' in text and 'id="quickDepthLayer"' in text and 'id="quickDepthApplyAll"' in text and 'Thứ tự mặc định từ xa đến gần' in text, 'EDITOR_QUICK_LIMB_DEPTH_UI_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text and 'SkeletonStudioAgentBridge' in text, 'EDITOR_AGENT_BRIDGE_MISSING'
+                          assert 'function boneGroup' in text and 'function groupBoneIds' in text and 'function renderQuickDepth' in text and 'quickDepthApplyAll' in text, 'EDITOR_LIMB_DEPTH_CODE_MISSING'
+                          assert "[far+'Arm']:-2" in text and "[far+'Leg']:-1" in text and "[near+'Leg']:1" in text and "[near+'Arm']:2" in text, 'EDITOR_ARM_LEG_ORDER_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
