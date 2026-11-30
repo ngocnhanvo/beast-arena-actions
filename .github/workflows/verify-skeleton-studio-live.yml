@@ -52,6 +52,9 @@ jobs:
                           assert 'const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll)' in text and 'const alignment=realPalmWorld.dot(' in text, 'POSE_STUDIO_PALM_ACHIEVEMENT_CHECK_NOT_LIVE'
                           assert 'id="selectedPalmControls" hidden' in text and 'data-selected-palm="up"' in text and 'data-selected-palm="down"' in text, 'POSE_STUDIO_SELECTED_WRIST_BUTTONS_NOT_LIVE'
                           assert 'function updateSelectedPalmStatus()' in text and 'worldPalm.y' in text, 'POSE_STUDIO_SELECTED_WRIST_FEEDBACK_NOT_LIVE'
+                          assert 'rightElbow:{x:[0,0],y:[0,0],z:[-155,0]}' in text and 'leftElbow:{x:[0,0],y:[0,0],z:[0,155]}' in text, 'POSE_STUDIO_RIGHT_ELBOW_MIRROR_NOT_LIVE'
+                          assert 'setBone("rightElbow",0,0,-150)' in text and 'setBone("rightElbow",0,0,-95)' in text and 'setBone("rightElbow",0,0,-150+141*hit)' in text, 'POSE_STUDIO_MIRRORED_RIGHT_MOTION_NOT_LIVE'
+                          assert 'const correctOldPose=pose=>' in text and 'rigProfile:RIG_PROFILE' in text, 'POSE_STUDIO_RIGHT_ELBOW_JSON_MIGRATION_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')

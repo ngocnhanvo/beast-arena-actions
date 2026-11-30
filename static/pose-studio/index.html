@@ -314,14 +314,16 @@ const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",
 for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
 
 // Editor guardrail only, not a full biomechanics/IK or collision solver.
-// Local rig axes: elbow hinges on positive Z, knee hinges on positive X.
+// The two forearms rest on OPPOSITE local X directions. Mirrored elbow flexion
+// must therefore be RIGHT -Z and LEFT +Z, not +Z for both (old broken rig).
+// Knee hinges stay on +X. No private game skeleton is changed.
 const JOINT_LIMITS=Object.freeze({
  spine:{x:[-28,28],y:[-35,35],z:[-28,28]},
  neck:{x:[-28,28],y:[-45,45],z:[-23,23]},
  head:{x:[-35,35],y:[-65,65],z:[-38,38]},
  rightShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
  leftShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
- rightElbow:{x:[0,0],y:[0,0],z:[0,155]},
+ rightElbow:{x:[0,0],y:[0,0],z:[-155,0]},
  leftElbow:{x:[0,0],y:[0,0],z:[0,155]},
  // Local X is FOREARM axial pronation/supination in this prototype, not flexion at the wrist.
  // Wider than the previous ±50° so the palm can face up/down without disabling the lock.
@@ -374,7 +376,9 @@ function updateJointLimitUI(){
  gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
  byId("limitInfo").textContent=locked
   ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. "+
-    (selected.endsWith("Wrist")?"X là góc dọc cẳng tay, không phải mức ngửa tăng dần.":"Kéo tới ngưỡng sẽ dừng.")
+    (selected==="rightElbow"?"Khuỷu phải chỉ gập Z âm (đối xứng khuỷu trái).":
+      selected==="leftElbow"?"Khuỷu trái chỉ gập Z dương (đối xứng khuỷu phải).":
+      selected.endsWith("Wrist")?"X là góc dọc cẳng tay, không phải mức ngửa tăng dần.":"Kéo tới ngưỡng sẽ dừng.")
   : names[selected]+" · X/Y/Z xoay tự do ±180°.";
  byId("selectedPalmControls").hidden=!selected.endsWith("Wrist");
 }
@@ -469,7 +473,7 @@ function setBone(name,x=0,y=0,z=0){
 }
 function resetAll(){for(const name of Object.keys(joints))setBone(name);spine.scale.set(1,1,1);root.position.y=1.25;}
 function guardPose(){
- setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,150);
+ setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,-150);
  setBone("leftShoulder",-8,-25,-62);setBone("leftElbow",0,0,145);
  setBone("rightWrist",0,0,7);setBone("leftWrist",0,0,-8);
 }
@@ -500,10 +504,10 @@ function poseFor(name,t,sync=true){
   setBone("rightHip",-a*angle);setBone("leftHip",a*angle);
   setBone("rightKnee",k*Math.max(0,-stride));setBone("leftKnee",k*Math.max(0,stride));
   setBone("rightShoulder",a*.65*angle,0,49);setBone("leftShoulder",-a*.65*angle,0,-49);
-  setBone("rightElbow",0,0,95);setBone("leftElbow",0,0,95);
+  setBone("rightElbow",0,0,-95);setBone("leftElbow",0,0,95);
   root.position.y+=name==="run"?.10*Math.abs(angle):.02*Math.abs(angle);
  }
- if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,150-141*hit);setBone("spine",0,10*hit);}
+ if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,-150+141*hit);setBone("spine",0,10*hit);}
  if(name==="kick"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightHip",-82*hit,0,5);setBone("rightKnee",40*(1-hit));setBone("leftHip",6*hit);setBone("leftKnee",12*hit);}
  if(name==="jump"){const j=Math.max(0,Math.sin(t*Math.PI*2));root.position.y+=.43*j;setBone("rightHip",-27*j,0,-10);setBone("leftHip",-27*j,0,10);setBone("rightKnee",40*j);setBone("leftKnee",40*j);setBone("rightShoulder",0,0,-30*j);setBone("leftShoulder",0,0,30*j);}
  if(name==="crouch"){setBone("rightHip",-35);setBone("leftHip",-35);setBone("rightKnee",80);setBone("leftKnee",80);root.position.y-=.22;}
@@ -736,6 +740,16 @@ document.querySelectorAll("[data-selected-palm]").forEach(button=>{
   setPalmFacing(selected.startsWith("right")?"right":"left",button.dataset.selectedPalm);
  });
 });
+// Saved JSON made before the handed-elbow correction uses the WRONG same-sign
+// right-elbow convention. Migrate the right elbow consistently in current pose,
+// custom base, baked frames and overrides. The 15 names/angles remain editable.
+const RIG_PROFILE="beast-arena/rig-elbows-mirrored-v1";
+function convertLegacyRightElbow(pose){
+ if(!pose||!pose.bones?.rightElbow)return false;
+ if(pose.bones.rightElbow[2]<=0)return false;
+ pose.bones.rightElbow[2]=-pose.bones.rightElbow[2];
+ return true;
+}
 const HAND_LABELS={fist:"Nắm đấm",palm:"Chưởng",chop:"Chặt tay",claw:"Móc/vuốt",point:"Trỏ",relax:"Thả lỏng"};
 for(const [side,id] of [["right","handRight"],["left","handLeft"]]){
  byId(id).addEventListener("change",e=>{
@@ -769,8 +783,8 @@ byId("save").addEventListener("click",()=>{
  pause();commitFrameIfDirty();
  const current=grabPose();
  const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
-  pose:action,bones:current.bones,currentPose:current,phase,
-  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v1",
+  pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
+  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v2",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
  download("beast-arena-custom-clip-DRAFT.json",JSON.stringify(data,null,2),"application/json");
@@ -784,12 +798,22 @@ byId("loadFile").addEventListener("change",async e=>{
   const data=JSON.parse(await file.text());
   if(!["beast-arena/pose-studio-3d-v1",POSE_SCHEMA_V2].includes(data.schema))throw Error("Không đúng định dạng pose 3D.");
   pause();
+  const oldRig=data.rigProfile!==RIG_PROFILE;
+  let converted=0;
+  const correctOldPose=pose=>{
+   if(oldRig&&convertLegacyRightElbow(pose))converted++;
+   return pose;
+  };
   if(data.schema===POSE_SCHEMA_V2){
    const w=data.workshop||{};
-   const nextBase=w.basePose?cleanPose(w.basePose,jointNames):null;
+   const nextBase=w.basePose?correctOldPose(cleanPose(w.basePose,jointNames)):null;
    const nextClips=readClips(w.clips,jointNames);
+   for(const clip of Object.values(nextClips)){
+    for(const frame of clip.frames)correctOldPose(frame);
+    for(const frame of Object.values(clip.overrides))correctOldPose(frame);
+   }
    if(!nextBase&&Object.keys(nextClips).length)throw Error("Clip không có pose gốc.");
-   const nextCurrent=cleanPose(data.currentPose,jointNames);
+   const nextCurrent=correctOldPose(cleanPose(data.currentPose,jointNames));
    const nextAction=MOTIONS.includes(data.pose)?data.pose:"idle";
    const count=FRAME_SIZES.includes(w.frameCount)?w.frameCount:12;
    customBasePose=nextBase;customClips=nextClips;action=nextAction;
@@ -807,12 +831,15 @@ byId("loadFile").addEventListener("change",async e=>{
      throw Error("Góc khớp "+name+" không hợp lệ.");
     bones[name]=angles;
    }
-   const cleaned=cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames);
+   const cleaned=correctOldPose(cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames));
    customBasePose=null;customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
    action="idle";setPhase(0);restorePose(cleaned);
   }
   document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===action));
-  refreshTimeline();status.textContent="✓ Đã nạp pose và tất cả frame sửa đã lưu. Khóa giới hạn khớp vẫn theo trạng thái hiện tại.";
+  refreshTimeline();
+  status.textContent="✓ Đã nạp pose, clip và các frame sửa. "+
+   (converted?("Đã sửa chiều gập khuỷu PHẢI ở "+converted+" pose/frame JSON cũ. "):"")+
+   "Giới hạn khớp vẫn theo trạng thái đang chọn.";
  }catch(err){status.textContent="Không thể nạp JSON: "+err.message;}finally{e.target.value="";}
 });
 function resize(){const r=viewport.getBoundingClientRect();const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
