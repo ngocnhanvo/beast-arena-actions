@@ -137,6 +137,22 @@ header{flex:0 0 auto;padding:10px 18px}
 .skin-lab-panel p{font-size:11px}
 .skin-lab-panel .buttons button{flex:1;font-size:11px;padding:7px}
 .skin-lab-panel.skin-active{border-color:#75b2f1}
+
+.skin-quick{width:min(100%,580px);border:1px solid #4676a6;border-radius:10px;
+ padding:8px 10px;margin:0 0 8px;background:#162e48;display:grid;gap:5px}
+.skin-quick-head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.skin-quick-head strong{font-size:12px;color:#e7f3ff}
+#skinReady{font-size:11px;color:#f5cda2}
+.skin-quick-row{display:grid;grid-template-columns:minmax(145px,1fr) minmax(140px,1fr);gap:10px;align-items:center}
+.skin-quick-row label{font-weight:600;font-size:11px}
+.skin-quick-row label input{display:block;margin-top:4px;width:100%;max-width:100%;font-size:11px}
+.skin-quick-row span{font-size:11px;color:#c3d8ec;line-height:1.5}
+#skinStatus{margin:1px 0;font-size:11px;line-height:1.5}
+#skinPaint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto}
+#skinOverlay{z-index:2}
+.skin-lab-panel select:disabled{opacity:.6}
+@media(max-width:820px){.skin-quick{width:min(100%,480px)}}
+@media(max-width:420px){.skin-quick-row{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -226,8 +242,15 @@ header{flex:0 0 auto;padding:10px 18px}
 <main class="mid">
  <div class="stage-head">
   <div><strong id="poseTitle">Skeleton</strong><small id="poseHint">Kéo các chấm khớp trực tiếp</small></div>
-  <div class="buttons"><button id="skinModeToggle" type="button" title="Chỉnh trực tiếp chân tay trên hình da">🎨 Sửa da kéo thả</button><button id="prev">←</button><button id="next">→</button></div>
+  <div class="buttons"><button id="skinModeToggle" type="button" title="Tải bộ da rồi chuyển sang kéo tay chân trên hình nhân vật">🎨 Bật chỉnh da</button><button id="prev">←</button><button id="next">→</button></div>
  </div>
+ <section id="skinQuick" class="skin-quick" aria-label="Bắt đầu chỉnh tay chân trên da">
+  <div class="skin-quick-head"><strong>🎨 Chỉnh tay chân ngay trên nhân vật</strong><span id="skinReady">Chưa nạp bộ da</span></div>
+  <div class="skin-quick-row"><label for="skinPackFile">1. Mở file bộ da JSON
+   <input type="file" id="skinPackFile" accept=".json,application/json">
+  </label><span>2. Bấm <b>🎨 Bật chỉnh da</b> ở phía trên. Sau đó chọn mảnh và kéo trên ảnh.</span></div>
+  <p id="skinStatus" role="status" aria-live="polite" class="hint">Chưa có bộ da. Chọn file Idle 15 mảnh ở đây; khi tải xong sẽ hiện nhân vật để kéo.</p>
+ </section>
  <div class="quick-depth" aria-label="Chỉnh lớp trước sau ngay cạnh khung xương">
   <div class="quick-depth-head">
    <strong>Trước / sau xương</strong>
@@ -257,7 +280,7 @@ header{flex:0 0 auto;padding:10px 18px}
   </div>
   <small>Thứ tự mặc định từ xa đến gần: Tay trái → Chân trái → Thân → Chân phải → Tay phải (góc nhìn cam ở gần).</small>
  </div>
- <div class="stage-shell"><div class="stage skin-stage"><svg id="editor" viewBox="0 0 80 80" aria-label="Khung xương kéo thả trên canvas 80 x 80"></svg><svg id="skinOverlay" viewBox="0 0 80 80" aria-label="Kéo trực tiếp tay chân và da của nhân vật" style="display:none"></svg></div></div>
+ <div class="stage-shell"><div class="stage skin-stage"><svg id="editor" viewBox="0 0 80 80" aria-label="Khung xương kéo thả trên canvas 80 x 80"></svg><canvas id="skinPaint" width="320" height="320" aria-hidden="true" style="display:none"></canvas><svg id="skinOverlay" viewBox="0 0 80 80" aria-label="Kéo trực tiếp tay chân và da của nhân vật" style="display:none"></svg></div></div>
  <nav class="stage-frames" aria-label="Chọn frame ngay dưới khung xương">
   <div class="stage-frames-caption"><strong>Chọn frame</strong><small>Cuộn ngang khi có nhiều frame</small></div>
   <div id="frames" class="frame-grid frame-strip"></div>
@@ -266,26 +289,6 @@ header{flex:0 0 auto;padding:10px 18px}
  <details class="note compact-note"><summary>Hướng dẫn sử dụng canvas</summary><p>Chọn frame → kéo tay chân, bổ sung khớp và nối khớp cha → chọn điểm trụ → xuất JSON. Mọi frame dùng cùng sơ đồ xương nhưng lưu tọa độ riêng. JSON mới không giới hạn số frame hoặc số khớp, và có thể đọc thiết kế V1.</p></details>
 </main>
 <aside class="right">
- <section id="skinModePanel" class="skin-lab-panel">
-  <h2>07 / Sửa chân tay trên hình da</h2>
-  <p><b>1.</b> Chọn bộ da dạng <code>skin-parts.json</code> trên máy (chỉ tải vào trình duyệt, không đăng lên GitHub).</p>
-  <div class="field"><label for="skinPackFile">Mở bộ da đã tách 15 bộ phận</label><input type="file" id="skinPackFile" accept=".json,application/json"></div>
-  <p><b>2.</b> Nhấn <b>🎨 Sửa da kéo thả</b> cạnh canvas và kéo trực tiếp tay/chân. Chọn cách kéo:</p>
-  <div class="field"><label for="skinEditMode">Cách kéo</label>
-   <select id="skinEditMode">
-    <option value="pose">Sửa tư thế — chuyển khớp theo tay/chân</option>
-    <option value="art">Căn da — chỉ dịch mảnh hình, giữ xương</option>
-   </select>
-  </div>
-  <div class="field"><label for="skinPartSelect">Mảnh đang chọn</label><select id="skinPartSelect"></select></div>
-  <div class="field"><label for="skinPartRotate">Xoay mảnh da <span id="skinRotationValue">0°</span></label><input id="skinPartRotate" type="range" min="-180" max="180" value="0" step="1"></div>
-  <div class="field"><label for="skinPartScale">Kích thước mảnh da <span id="skinScaleValue">1.00×</span></label><input id="skinPartScale" type="range" min="0.5" max="1.8" value="1" step=".05"></div>
-  <label class="checkbox"><input id="skinShowRig" type="checkbox" checked> Hiện xương chồng lên da để đối chiếu</label>
-  <div class="buttons"><button id="skinResetPart" type="button">Đặt lại mảnh</button><button id="skinExportPNG" type="button">PNG frame 80×80</button></div>
-  <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON đã chỉnh</button></div>
-  <p id="skinStatus" role="status" aria-live="polite" class="hint">Chưa nạp bộ da. Cần ảnh nhiều lớp, PNG nguyên tấm không thể kéo riêng tay/chân mà vẫn giữ vùng che.</p>
-  <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó. Art đang chờ chủ dự án duyệt.</p>
- </section>
  <section>
   <h2>04 / Sơ đồ khớp xương</h2>
   <div id="jointList" class="joint-list"></div>
@@ -347,8 +350,25 @@ header{flex:0 0 auto;padding:10px 18px}
   <label class="checkbox"><input id="referenceShown" type="checkbox"> Phủ ảnh tham chiếu lên xương</label>
   <div class="field"><label for="refOpacity">Độ mờ: <span id="refOpacityVal">30%</span></label><input id="refOpacity" type="range" min="0" max="100" value="30"></div>
  </section>
+ <section id="skinModePanel" class="skin-lab-panel">
+  <h2>07 / Chỉnh từng mảnh da (sau khi tải model)</h2>
+<p>Chọn <b>mảnh tay/chân</b> trong danh sách, sau đó kéo ngay trên nhân vật. Nạp file model tại thanh <b>Chỉnh hình da</b> bên cạnh canvas.</p>
+  <div class="field"><label for="skinEditMode">Cách kéo</label>
+   <select id="skinEditMode">
+    <option value="pose">Sửa tư thế — chuyển khớp theo tay/chân</option>
+    <option value="art">Căn da — chỉ dịch mảnh hình, giữ xương</option>
+   </select>
+  </div>
+  <div class="field"><label for="skinPartSelect">Chọn mảnh cần kéo</label><select id="skinPartSelect" disabled><option value="">Chưa tải bộ da</option></select></div>
+  <div class="field"><label for="skinPartRotate">Xoay mảnh da <span id="skinRotationValue">0°</span></label><input id="skinPartRotate" type="range" min="-180" max="180" value="0" step="1"></div>
+  <div class="field"><label for="skinPartScale">Kích thước mảnh da <span id="skinScaleValue">1.00×</span></label><input id="skinPartScale" type="range" min="0.5" max="1.8" value="1" step=".05"></div>
+  <label class="checkbox"><input id="skinShowRig" type="checkbox" checked> Hiện xương chồng lên da để đối chiếu</label>
+  <div class="buttons"><button id="skinResetPart" type="button">Đặt lại mảnh</button><button id="skinExportPNG" type="button">PNG frame 80×80</button></div>
+  <div class="buttons"><button id="skinExportAtlas" type="button">PNG toàn bộ frame</button><button id="skinExportJSON" type="button">Xuất JSON đã chỉnh</button></div>
+  <p class="hint">Kéo ở chế độ <b>Sửa tư thế</b> sẽ sửa tọa độ khớp trong JSON Studio, lưu tự động và hỗ trợ Hoàn tác. Chân trụ vẫn được khóa. Kéo ở chế độ <b>Căn da</b> chỉ lưu hiệu chỉnh mảnh trong frame đó. Art đang chờ chủ dự án duyệt.</p>
+ </section>
  <section>
-  <h2>07 / Xuất và nhập thiết kế</h2>
+  <h2>08 / Xuất và nhập thiết kế</h2>
   <div class="buttons"><button class="primary" id="downloadJSON">↓ JSON toàn bộ</button><button id="copyJSON">Sao chép JSON</button></div>
   <div class="buttons"><button id="downloadSVG">↓ SVG frame</button><button id="downloadPNG">↓ PNG 80px</button></div>
   <div class="field"><label for="importJSON">Nhập JSON v1 / v2</label><input type="file" id="importJSON" accept="application/json,.json"></div>
