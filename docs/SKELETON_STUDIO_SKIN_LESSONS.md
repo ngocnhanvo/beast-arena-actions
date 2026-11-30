@@ -11,3 +11,11 @@ Hardcoded run `46272404964` no longer contains `github-pages`; it still contains
 
 ## EVIDENCE
 Pages #46417422350 terminal SUCCESS; live HTTP #46417611996 terminal SUCCESS; PRIVATE source never uploaded to PUBLIC. Owner must visually check actual reference and later fully authored RUN6 skin. Checkpoint 00000064.
+
+## 2026-11-30 — Actual Skin Studio compatibility is the deliverable
+- **Owner correction:** Rendering a separate PNG/GIF strip is not a solution when the user's active tool is Skeleton Studio's 15-part bone editor. Deliver a *local importable JSON* with each `part.bone` bound to the exact canonical frame joint IDs and verify the active Studio picks the correct per-frame imagery.
+- **Old root cause:** One flattened Idle artwork cut into 15 ROI masks has broken surfaces and rest landmarks from a different pose; blindly scaling those 15 masks across six skeleton poses produces huge heads, severed shoulders, pants scraps, and ghost art. Increasing 72→362 source resolution does NOT repair anatomy.
+- **New schema (additive, user-local):** `POSE_AWARE_RIG_PARTS_V2` under existing V1 format: six `frameRestJoints`, matching canonical `frameIds`, 15 parts with six full RGBA `frameImages` each. Studio paints and hit-tests the selected frame's own art and retargets only edits from that frame's rest. File ≈696KB, 90 PNG layers; never include pixels in PUBLIC.
+- **Useful extra fix:** When the model is unset or switched off, clear the actual Canvas bitmap so prior corrupt art cannot misleadingly remain while the UI says `Chưa chọn model`.
+- **Technical deployment evidence:** stage/Pages #46424374196 PASS. Initial hosted verifier #46424374168 FAIL on stale marker `ctx.drawImage(cache[id].img`. Fixed marker for new `asset.img` code at 6353e061 and reran fresh hosted #46424768387 PASS, with original game and receipt unchanged. Automated source/HTTP checks do not prove owner art acceptance or manual drag usability.
+- **Pending art:** the torso, shorts and hands/feet drawn into new independent parts are drafts; owner tests in tool and refines shape/seam quality. See PUBLIC checkpoint 00000066 and PRIVATE 00000062.
