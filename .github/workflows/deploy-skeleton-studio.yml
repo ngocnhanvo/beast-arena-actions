@@ -112,15 +112,40 @@ jobs:
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
           node ci/skin_pack_validator_smoke.cjs
-      - name: Fetch last actually approved game Pages build, no private source checkout
+      - name: Restore most recent unexpired PUBLIC Pages artifact (immutable game SHA gate follows)
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p restored
-          gh run download 46272404964 -R ngocnhanvo/beast-arena-actions \
-            -n github-pages -D restored
+          # The original 46272404964 run no longer has a github-pages
+          # artifact (only its browser-proof artifact remains). Never pin
+          # an expiring run id for a continuously deployed HTML editor.
+          # Trust is enforced by the exact approved Physics V2 PCK SHA256
+          # AND the existing source receipt check in the next step.
+          repo="ngocnhanvo/beast-arena-actions"
+          candidates="$(gh api "repos/$repo/actions/artifacts?name=github-pages&per_page=100" \
+            --jq '.artifacts[] | select(.name=="github-pages" and .expired==false) | .workflow_run.id' | awk '!a[$0]++' | head -n 8)"
+          if [[ -z "$candidates" ]]; then
+            echo "::error::BLOCKED - no unexpired public github-pages artifact; do not rebuild or alter approved game."
+            exit 1
+          fi
+          found=0
+          for runid in $candidates; do
+            rm -rf restored
+            mkdir -p restored
+            if gh run download "$runid" -R "$repo" -n github-pages -D restored &&
+                [[ $(find restored -type f -name 'artifact.tar' | wc -l) -eq 1 ]]; then
+              echo "RESTORED_PAGES_FROM_RUN=$runid"
+              found=1
+              break
+            fi
+            echo "::warning::Pages artifact on run $runid unavailable; trying next existing artifact"
+          done
+          if [[ "$found" != 1 ]]; then
+            echo "::error::BLOCKED - existing Pages archives not downloadable; never publish incomplete game."
+            exit 1
+          fi
           find restored -maxdepth 2 -type f -printf 'RESTORED_ARCHIVE %p %s bytes\n'
       - name: Restore Pages files safely and add standalone HTML under new route
         shell: bash
@@ -128,7 +153,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import tarfile, shutil, json
+          import tarfile, shutil, json, hashlib
           srcs=[p for p in Path('restored').rglob('*') if p.is_file() and p.name.startswith('artifact.tar')]
           assert len(srcs)==1, f'Expected exactly one official GitHub Pages tar archive; found {srcs}'
           out=Path('site');out.mkdir(exist_ok=True)
@@ -144,6 +169,10 @@ jobs:
           assert (out/'physics-v2/release.json').is_file(), 'Approved release receipt missing'
           sha=(out/'physics-v2/release.json').read_text()
           assert 'fe2d0d12b8c372d016090137d96c2c330cedcfb9' in sha, 'Source SHA differs from approved Pages baseline'
+          approved_pck='d2a34cf5c25a1ad369f20780902174042908db537a4d7af1a7b4b11743495626'
+          actual_pck=hashlib.sha256((out/'physics-v2/index.pck').read_bytes()).hexdigest()
+          assert actual_pck==approved_pck, 'PAGE_ARTIFACT_GAME_PCK_SHA_MISMATCH'
+          print('APPROVED_PHYSICS_V2_PCK_SHA256',actual_pck)
           before=(out/'physics-v2/index.pck').stat().st_size
           dest=out/'skeleton-studio';dest.mkdir(exist_ok=True)
           shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
