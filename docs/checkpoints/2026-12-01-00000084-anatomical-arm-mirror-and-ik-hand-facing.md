@@ -17,3 +17,16 @@ Editor-only PUBLIC draft; **no PRIVATE Base Idle12/Walk4/Punch4/Kick4 source, no
 Wait for editor-only Pages workflow + strict real live HTTP verifier to terminal, record exact run IDs and game PCK SHA, then update checkpoint. Owner Ctrl+F5 /pose-studio/, use T-pose, reset both arms, bend both elbows +72° (compare front/side/back), use both chest buttons and drag blue RIGHT/orange LEFT, inspect palm-up/down and legacy saved JSON. Report screenshot if an arm visually fails; do not approve game sprite automatically.
 
 **Trạng thái: PARTIAL — source prepared for Pages technical delivery; owner pose/IK visual review pending.**
+
+
+## Actual terminal PUBLIC deployment (2026-12-01 Asia/Ho_Chi_Minh)
+- Feature PR [#19](https://github.com/ngocnhanvo/beast-arena-actions/pull/19) squash-merged to main `53d268d6a17a432a21cc84846ca098cc9d707206`.
+- Initial workflow YAML edits in the PR had NEW source assertions at column 0 rather than inside the 10/26-space YAML Python block. GitHub rejected editor/live workflows **before allocating jobs**: #46491512028 / #46491510213 FAILURE. Root cause verified from file contents. Corrected deploy workflow `6b6932ffe1e63ba9405b07e4644588315397a75d`, hosted verifier `708a1c6c18dbf7a77ba74de4eb1df85d17aff183`.
+- Editor-only Pages [#46491580539](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46491580539) **TERMINAL SUCCESS**: original approved site restored, native stage and page deployment PASS, `POSE_STUDIO_3D_SAFE_PAGES_PAYLOAD_READY`, original `APPROVED_PHYSICS_V2_PCK_SHA256 d2a34cf5c25a1ad369f20780902174042908db537a4d7af1a7b4b11743495626`.
+- Actual hosted [#46491585670](https://github.com/ngocnhanvo/beast-arena-actions/actions/runs/46491585670) **TERMINAL SUCCESS**. Two stale-site retries, then `PAGES_LIVE_POSE3D_PASS HTTP_200 bytes_checked=66355`, `PAGES_LIVE_POSE_IK_PASS HTTP_200 bytes_checked=3741`, motion 4209B, game 12954B, release receipt 372B, final `SKELETON_STUDIO_LIVE_PASS_AND_GAME_PRESERVED`. Latest Public main `708a1c6c`; game PCK unchanged.
+- Browser pointer gestures and biological/visual anatomy **NOT VERIFIED** by a test or the owner. `autocheck:false`. Do NOT call this VISUAL_ACCEPTED; the new mirror and world-hand facing logic is a draft for owner's manual trial. No private sprite/game release.
+
+## Next owner trial and issue triage
+Open the canonical review tool https://ngocnhanvo.github.io/beast-arena-actions/pose-studio/ with Ctrl+F5. Select T-pose, press **Đưa cả hai tay về T-pose**, set both elbow Z to +72° separately, compare front/side/back; try right/left chest buttons, cyan/orange wrist marker drags and palm up/down. If visuals wrong, keep code/editor-only scope; debug with owner screenshot and correct actual world orientation/rig. Legacy JSON must open with prior FK until user intentionally checks mirrored v3.
+
+**Trạng thái: PARTIAL — Pages/source HTTP PASS, owner visual/manipulation acceptance pending.**
