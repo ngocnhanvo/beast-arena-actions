@@ -590,9 +590,9 @@
       alert('Không tạo được khung chạy: '+err.message);
       return false;
     }
-    if(!confirm('Nạp 6 frame chạy vào "'+chosen+'"?\\n' +
-      'Toàn bộ frame hiện tại trong hoạt ảnh RUN sẽ được thay thế.\\n' +
-      'Dự án, nhân vật và các hoạt ảnh khác vẫn giữ nguyên.\\n' +
+    if(!confirm('Nạp 6 frame chạy vào "'+chosen+'"?\n' +
+      'Toàn bộ frame hiện tại trong hoạt ảnh RUN sẽ được thay thế.\n' +
+      'Dự án, nhân vật và các hoạt ảnh khác vẫn giữ nguyên.\n' +
       'Nếu có tư thế cần giữ, hãy bấm Hủy và Sao lưu ZIP trước.')) return false;
     const previous={data,index,selected};
     snapshot();
