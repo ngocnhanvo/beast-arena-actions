@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/deploy-skeleton-studio.yml'
       - 'static/skeleton-studio/**'
+      - 'static/pose-studio/**'
       - 'ci/skin_pack_validator_smoke.cjs'
 
 permissions:
@@ -123,6 +124,12 @@ jobs:
                     for i in ids)
           print('SKELETON_AGENT_WORKSPACE_VALID_PASS',len(manifest['entries']))
 
+          pose=Path('static/pose-studio/index.html').read_text()
+          assert 'POSE STUDIO 3D' in pose and 'OrbitControls' in pose and 'TransformControls' in pose
+          assert 'data:image/png;base64' not in pose and 'iVBORw0KGgo' not in pose
+          assert 'beast-arena/pose-studio-3d-v1' in pose and 'three@0.180.0' in pose
+          assert len(pose)<46000, 'POSE_STUDIO_OVERSIZED'
+          print('PUBLIC_POSE_STUDIO_PROCEDURAL_ONLY_PASS')
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
           node ci/skin_pack_validator_smoke.cjs
@@ -197,6 +204,9 @@ jobs:
           shutil.copyfile('static/skeleton-studio/agent-sync.js',dest/'agent-sync.js')
           shutil.copytree('static/skeleton-studio/agent-workspaces',dest/'agent-workspaces',dirs_exist_ok=True)
           shutil.copyfile('static/skeleton-studio/library-v1.js',dest/'library-v1.js')
+          pose_dest=out/'pose-studio';pose_dest.mkdir(exist_ok=True)
+          shutil.copyfile('static/pose-studio/index.html',pose_dest/'index.html')
+          assert (pose_dest/'index.html').stat().st_size>10000
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
           assert (dest/'editor-v2.js').is_file()
@@ -205,6 +215,7 @@ jobs:
           assert (dest/'agent-sync.js').is_file()
           assert (dest/'agent-workspaces/index.json').is_file()
           assert (dest/'library-v1.js').is_file()
+          print('POSE_STUDIO_3D_SAFE_PAGES_PAYLOAD_READY')
           print('SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY')
           print('APPROVED_PHYSICS_V2_PCK_BYTES',before)
           print('SKELETON_STUDIO_HTML_BYTES',(dest/'index.html').stat().st_size)
@@ -241,6 +252,7 @@ jobs:
         shell: bash
         run: |
           echo '## Skeleton Studio published' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Editor: https://ngocnhanvo.github.io/beast-arena-actions/skeleton-studio/' >> "$GITHUB_STEP_SUMMARY"
+          echo '3D draft: https://ngocnhanvo.github.io/beast-arena-actions/pose-studio/' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Legacy editor: https://ngocnhanvo.github.io/beast-arena-actions/skeleton-studio/' >> "$GITHUB_STEP_SUMMARY"
           echo 'Game unchanged: https://ngocnhanvo.github.io/beast-arena-actions/physics-v2/' >> "$GITHUB_STEP_SUMMARY"
           echo 'Release baseline: Private fe2d0d12b8c372d016090137d96c2c330cedcfb9, restored original Pages artifact run 46272404964.' >> "$GITHUB_STEP_SUMMARY"

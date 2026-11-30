@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beast Arena | Pose Studio 3D</title>
+<style>
+:root{color-scheme:dark;font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:#0c1423;color:#edf4ff}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;overflow:hidden}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:8px 23px;border-bottom:1px solid #293e58;background:#101e32;gap:14px}
+h1{font-size:17px;letter-spacing:.02em;margin:0}h2{font-size:14px;margin:0 0 12px;color:#b8d9f7}p{margin:8px 0;color:#b5c6dc}
+small{font-size:11px;color:#9cbbd9}.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border:1px solid #956735;color:#ffcf85;border-radius:12px}
+a{color:#8dc6ff}.app{display:grid;grid-template-columns:235px minmax(300px,1fr) 275px;height:calc(100dvh - 64px)}
+aside{overflow:auto;padding:20px 15px;background:#112037}.left{border-right:1px solid #273c53}.right{border-left:1px solid #273c53}
+.group{padding:0 0 17px;margin-bottom:18px;border-bottom:1px solid #2c435a}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+button,select{font:inherit;border:1px solid #3b536e;border-radius:9px;background:#1f3653;color:#f1f7ff;padding:9px 11px;cursor:pointer}
+button:hover{background:#2c5079}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8bc5ff;outline-offset:2px}
+button.active{background:#186ac0;border-color:#5ba9ff;color:white}
+button.wide,select{width:100%}button:disabled{opacity:.5;cursor:default}
+label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=range]{width:100%;accent-color:#54a5ef}
+#stage{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 55% 35%,#293c54 0%,#18283e 52%,#0b1727 100%)}
+#view{width:100%;height:100%;display:block;touch-action:none}
+.floating{position:absolute;top:15px;left:15px;display:flex;flex-wrap:wrap;gap:7px;max-width:95%}
+.floating button{background:#132c48e8;font-size:12px}
+.status{position:absolute;left:15px;right:15px;bottom:14px;background:#0b1b2ccc;border:1px solid #38506a;border-radius:10px;padding:9px 12px;font-size:12px;color:#cae3f6;pointer-events:none}
+.hint{padding:11px 12px;border-radius:9px;background:#1b314c;color:#c5daee;font-size:12px}
+.sep{height:1px;background:#31465c;margin:14px 0}
+.value{float:right;color:#82bffe;font-variant-numeric:tabular-nums}
+.license{font-size:11px;line-height:1.45}
+@media(max-width:1000px){html,body{overflow:auto}.app{height:auto;grid-template-columns:1fr}.left,.right{border:0}#stage{height:55vh;min-height:390px;grid-row:1}.left{grid-row:2}.right{grid-row:3}.actions{grid-template-columns:repeat(4,1fr)}header{height:auto;min-height:64px}}
+@media(max-width:540px){.actions{grid-template-columns:repeat(2,1fr)}header{padding:12px;display:block}h1{margin-bottom:7px}#stage{min-height:360px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head><body>
+<header><div><h1>BEAST ARENA / POSE STUDIO 3D</h1><small>Nhân vật có da ngay khi mở · chỉnh tư thế bằng 3D · chưa thay game</small></div><span class="tag">BẢN THỬ — CHỜ DUYỆT</span></header>
+<div class="app"><aside class="left">
+<section class="group"><h2>1. Chọn tư thế / động tác</h2>
+<div class="actions" id="presets">
+<button data-pose="tpose" class="active">T-pose</button><button data-pose="idle">Đứng thủ</button>
+<button data-pose="walk">Đi bộ</button><button data-pose="run">Chạy</button>
+<button data-pose="punch">Đấm phải</button><button data-pose="kick">Đá phải</button>
+<button data-pose="jump">Nhảy</button><button data-pose="crouch">Khụy gối</button>
+</div><p><small>Đây là chuyển động mẫu để chỉnh sửa, KHÔNG phải bộ sprite đã duyệt.</small></p></section>
+<section class="group"><h2>2. Xem chuyển động</h2>
+<button id="play" class="wide">▶ Xem động tác</button>
+<label for="phase">Chọn khoảnh khắc <span id="phaseVal" class="value">25%</span></label><input id="phase" type="range" min="0" max="100" value="25" step="1">
+<label for="speed">Tốc độ <span class="value" id="speedVal">1.0×</span></label><input id="speed" type="range" min="0.25" max="2" value="1" step=".25">
+</section>
+<section><h2>3. Lưu / xuất ảnh</h2><button id="png" class="wide">Lưu ảnh PNG 480 × 480</button><div style="height:8px"></div>
+<button id="save" class="wide">Lưu tư thế JSON</button><div style="height:8px"></div>
+<button id="loadBtn" class="wide">Mở tư thế JSON đã lưu</button><input id="loadFile" type="file" accept=".json,application/json" hidden>
+<p class="license">Ảnh PNG dùng làm tài liệu tham khảo, chưa phải sprite game. JSON lưu góc 15 khớp và không chứa ảnh riêng tư.</p></section>
+</aside>
+<main id="stage">
+<div id="view" aria-label="Khung xem nhân vật 3D"></div>
+<div class="floating"><button data-view="front">Chính diện</button><button data-view="side">Bên hông</button><button data-view="back">Phía sau</button><button id="resetView">Căn camera</button></div>
+<div class="status" id="status" role="status">Đang tải 3D… Kéo vùng trống để xoay camera, cuộn để phóng to.</div>
+</main>
+<aside class="right">
+<section class="group"><h2>4. Chỉnh khớp trực tiếp</h2>
+<p class="hint">Bấm vào tay/chân nhân vật để chọn bộ phận, rồi kéo các vòng xoay 3D. Hoặc dùng thanh điều chỉnh dưới đây.</p>
+<label for="joint">Khớp đang chọn</label><select id="joint"></select>
+<label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
+<label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
+<label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
+<div class="sep"></div>
+<button id="resetJoint" class="wide">Đưa khớp về T-pose</button></section>
+<section><h2>Hướng dẫn nhanh</h2><p>1. Nhân vật có da sẵn, không cần nhập JSON.</p><p>2. Chọn <b>Đi bộ / Chạy / Đấm</b> để xem tư thế nền.</p><p>3. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p><p>4. Chọn <b>Chính diện</b> trước khi lưu ảnh cho game 2D.</p>
+<div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Hình mannequin được dựng bằng khối 3D tạo trong mã, không sử dụng mô hình bên thứ ba hay tài nguyên game PRIVATE.</p></section>
+</aside></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+const byId=(id)=>document.getElementById(id);
+const viewport=byId("view"), status=byId("status");
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(37,1,.05,100);
+cam.position.set(3,2.6,6.4);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+viewport.appendChild(renderer.domElement);
+const orbit=new OrbitControls(cam,renderer.domElement);
+orbit.target.set(0,1.55,0);orbit.enableDamping=true;orbit.minDistance=2.4;orbit.maxDistance=13;orbit.update();
+scene.add(new THREE.HemisphereLight(0xe8f5ff,0x41536d,2.2));
+const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(-4,7,6);scene.add(light);
+const rim=new THREE.DirectionalLight(0x9dc5ff,1.5);rim.position.set(4,4,-5);scene.add(rim);
+const grid=new THREE.GridHelper(12,24,0x53728c,0x31485d);grid.position.y=-.025;scene.add(grid);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3.3,64),new THREE.MeshBasicMaterial({color:0x1b3048,transparent:true,opacity:.25,side:THREE.DoubleSide}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+const skin=0xefb596, shorts=0x30384c, dark=0x172134;
+const root=new THREE.Group();root.position.y=1.25;scene.add(root);
+const joints={}, pickMeshes=[];
+function bone(name,parent,x,y,z){const node=new THREE.Group();node.name=name;node.position.set(x,y,z);parent.add(node);joints[name]=node;return node;}
+function art(node,geometry,color,pos,rotate,owner){
+ const group=new THREE.Group();group.position.set(pos[0],pos[1],pos[2]);group.rotation.z=rotate||0;node.add(group);
+ const outline=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:dark,side:THREE.BackSide}));
+ outline.scale.setScalar(1.055);group.add(outline);outline.raycast=()=>{};
+ const body=new THREE.Mesh(geometry,new THREE.MeshToonMaterial({color}));body.userData.owner=owner;group.add(body);pickMeshes.push(body);
+ return group;
+}
+function capsule(node,length,radius,color,pos,angle,owner){return art(node,new THREE.CapsuleGeometry(radius,Math.max(0,length-2*radius),6,18),color,pos,angle,owner);}
+function ball(node,r,color,pos,owner,sx=1,sy=1,sz=1){
+ const obj=art(node,new THREE.SphereGeometry(r,24,18),color,pos,0,owner);
+ obj.scale.set(sx,sy,sz);return obj;
+}
+const spine=bone("spine",root,0,0,0);
+capsule(spine,.91,.36,skin,[0,.48,0],0,"spine");
+capsule(spine,.34,.33,shorts,[0,.08,.0],0,"spine");
+const neck=bone("neck",spine,0,.86,0);capsule(neck,.22,.17,skin,[0,.07,0],0,"neck");
+const head=bone("head",neck,0,.18,0);ball(head,.43,skin,[0,.36,0],"head",.98,1.08,.90);
+for(const side of ["right","left"]){
+ const dir=side==="right"?-1:1;
+ const shoulder=bone(side+"Shoulder",spine,dir*.43,.76,0);
+ ball(shoulder,.19,skin,[0,0,0],side+"Shoulder");
+ capsule(shoulder,.55,.145,skin,[dir*.275,0,0],-dir*Math.PI/2,side+"Shoulder");
+ const elbow=bone(side+"Elbow",shoulder,dir*.55,0,0);
+ ball(elbow,.14,skin,[0,0,0],side+"Elbow");
+ capsule(elbow,.48,.125,skin,[dir*.24,0,0],-dir*Math.PI/2,side+"Elbow");
+ const wrist=bone(side+"Wrist",elbow,dir*.48,0,0);
+ ball(wrist,.13,skin,[dir*.12,0,0],side+"Wrist",1.5,.95,.8);
+ const hip=bone(side+"Hip",root,dir*.23,0,0);
+ capsule(hip,.32,.205,shorts,[0,-.11,0],0,side+"Hip");
+ capsule(hip,.61,.185,skin,[0,-.34,0],0,side+"Hip");
+ const knee=bone(side+"Knee",hip,0,-.62,0);
+ ball(knee,.162,skin,[0,0,0],side+"Knee");
+ capsule(knee,.57,.142,skin,[0,-.29,0],0,side+"Knee");
+ const ankle=bone(side+"Ankle",knee,0,-.56,0);
+ ball(ankle,.155,skin,[0,-.045,.13],side+"Ankle",1.0,.65,1.7);
+}
+const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",rightElbow:"Khuỷu phải",rightWrist:"Bàn tay phải",leftShoulder:"Vai trái",leftElbow:"Khuỷu trái",leftWrist:"Bàn tay trái",rightHip:"Hông phải",rightKnee:"Gối phải",rightAnkle:"Bàn chân phải",leftHip:"Hông trái",leftKnee:"Gối trái",leftAnkle:"Bàn chân trái"};
+for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
+const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSize(.65);
+const helper=gizmo.getHelper();scene.add(helper);
+gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
+gizmo.addEventListener("objectChange",()=>{pause();updateSliders();});
+let selected="rightShoulder",userDrag=false,playing=false,action="tpose",phase=.25,last=performance.now(),speed=1;
+function chooseJoint(name){if(!joints[name])return;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
+chooseJoint(selected);
+function updateSliders(){const r=joints[selected].rotation;for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){const n=Math.round(THREE.MathUtils.radToDeg(r[key]));byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";}}
+function setBone(name,x=0,y=0,z=0){if(joints[name])joints[name].rotation.set(THREE.MathUtils.degToRad(x),THREE.MathUtils.degToRad(y),THREE.MathUtils.degToRad(z));}
+function resetAll(){for(const name of Object.keys(joints))setBone(name);root.position.y=1.25;}
+function guardPose(){setBone("rightShoulder",0,12,50);setBone("rightElbow",0,0,-105);setBone("leftShoulder",0,-12,-50);setBone("leftElbow",0,0,105);setBone("rightWrist",0,0,8);setBone("leftWrist",0,0,-8);}
+function poseFor(name,t){
+ resetAll();
+ const angle=Math.sin(t*Math.PI*2),lift=Math.sin(t*Math.PI),stride=Math.cos(t*Math.PI*2);
+ if(name==="idle"){guardPose();setBone("spine",Math.sin(t*Math.PI*2)*2);root.position.y+=.018*angle;}
+ if(name==="walk"||name==="run"){
+  const a=name==="run"?52:29, k=name==="run"?67:34;
+  setBone("rightHip",-a*angle);setBone("leftHip",a*angle);
+  setBone("rightKnee",k*Math.max(0,-stride));setBone("leftKnee",k*Math.max(0,stride));
+  setBone("rightShoulder",a*.65*angle,0,49);setBone("leftShoulder",-a*.65*angle,0,-49);
+  setBone("rightElbow",0,0,-95);setBone("leftElbow",0,0,95);
+  root.position.y+=name==="run"?.10*Math.abs(angle):.02*Math.abs(angle);
+ }
+ if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,-105+101*hit);setBone("spine",0,10*hit);}
+ if(name==="kick"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightHip",-82*hit,0,5);setBone("rightKnee",40*(1-hit));setBone("leftHip",6*hit);setBone("leftKnee",12*hit);}
+ if(name==="jump"){const j=Math.max(0,Math.sin(t*Math.PI*2));root.position.y+=.43*j;setBone("rightHip",-27*j,0,-10);setBone("leftHip",-27*j,0,10);setBone("rightKnee",40*j);setBone("leftKnee",40*j);setBone("rightShoulder",0,0,-30*j);setBone("leftShoulder",0,0,30*j);}
+ if(name==="crouch"){setBone("rightHip",-35);setBone("leftHip",-35);setBone("rightKnee",80);setBone("leftKnee",80);root.position.y-=.22;}
+ updateSliders();
+}
+function pause(){playing=false;byId("play").textContent="▶ Xem động tác";helper.visible=true;}
+function selectPreset(name){
+ pause();action=name;phase=["walk","run"].includes(name)?.13:.5;
+ byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
+ poseFor(name,phase);
+ document.querySelectorAll("[data-pose]").forEach(el=>el.classList.toggle("active",el.dataset.pose===name));
+ status.textContent="Đã chọn "+({tpose:"T-pose",idle:"Đứng thủ",walk:"Đi bộ",run:"Chạy",punch:"Đấm phải",kick:"Đá phải",jump:"Nhảy",crouch:"Khụy gối"})[name]+". Bấm vào khớp trên nhân vật để chỉnh.";
+}
+document.querySelectorAll("[data-pose]").forEach(el=>el.addEventListener("click",()=>selectPreset(el.dataset.pose)));
+byId("play").addEventListener("click",()=>{playing=!playing;byId("play").textContent=playing?"Ⅱ Tạm dừng":"▶ Xem động tác";helper.visible=!playing;});
+byId("phase").addEventListener("input",e=>{pause();phase=Number(e.target.value)/100;byId("phaseVal").textContent=e.target.value+"%";poseFor(action,phase);});
+byId("speed").addEventListener("input",e=>{speed=Number(e.target.value);byId("speedVal").textContent=speed.toFixed(2).replace(/0$/,"")+"×";});
+byId("joint").addEventListener("change",e=>{pause();chooseJoint(e.target.value);});
+for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).addEventListener("input",e=>{pause();joints[selected].rotation[key]=THREE.MathUtils.degToRad(Number(e.target.value));byId("val"+suffix).textContent=e.target.value+"°";});
+byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);updateSliders();});
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
+renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener("pointerup",e=>{
+ if(userDrag||!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
+ const box=renderer.domElement.getBoundingClientRect();mouse.set(((e.clientX-box.left)/box.width)*2-1,-((e.clientY-box.top)/box.height)*2+1);
+ ray.setFromCamera(mouse,cam);const hits=ray.intersectObjects(pickMeshes,false);if(hits.length){pause();chooseJoint(hits[0].object.userData.owner);}
+ start=null;
+});
+function viewAt(kind){const positions={front:[0,1.9,6.2],side:[6.2,1.9,0],back:[0,1.9,-6.2]};cam.position.set(...(positions[kind]||[3,2.6,6.4]));orbit.target.set(0,1.5,0);orbit.update();}
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>viewAt(b.dataset.view)));
+byId("resetView").addEventListener("click",()=>viewAt("reset"));
+function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+byId("save").addEventListener("click",()=>{
+ pause();const data={schema:"beast-arena/pose-studio-3d-v1",source:"procedural-mannequin-draft",ownerApproved:false,pose:action,bones:{},notes:"Degrees XYZ. 3D review only; not approved game art."};
+ for(const [name,bone] of Object.entries(joints))data.bones[name]=[bone.rotation.x,bone.rotation.y,bone.rotation.z].map(n=>Math.round(THREE.MathUtils.radToDeg(n)*100)/100);
+ download("beast-arena-pose-3d-draft.json",JSON.stringify(data,null,2),"application/json");
+ status.textContent="Đã xuất tư thế JSON nháp (15 khớp).";
+});
+byId("loadBtn").addEventListener("click",()=>byId("loadFile").click());
+byId("loadFile").addEventListener("change",async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.schema!=="beast-arena/pose-studio-3d-v1"||!data.bones||typeof data.bones!=="object")throw Error("Không đúng định dạng pose 3D.");
+  for(const [name,v] of Object.entries(data.bones)){if(!joints[name])continue;if(!Array.isArray(v)||v.length!==3||v.some(n=>!Number.isFinite(n)||Math.abs(n)>180))throw Error("Khớp "+name+" không hợp lệ.");}
+  pause();resetAll();for(const [name,v] of Object.entries(data.bones))if(joints[name])setBone(name,...v);
+  action="custom";document.querySelectorAll("[data-pose]").forEach(el=>el.classList.remove("active"));updateSliders();
+  status.textContent="Đã mở tư thế cá nhân. Da 3D vẫn luôn hiển thị.";
+ }catch(err){status.textContent="Không nạp được JSON: "+err.message;}finally{e.target.value="";}
+});
+function resize(){const r=viewport.getBoundingClientRect();const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(viewport);resize();
+byId("png").addEventListener("click",()=>{
+ pause();const old=renderer.getSize(new THREE.Vector2());const aspect=cam.aspect;
+ grid.visible=false;floor.visible=false;helper.visible=false;
+ renderer.setSize(480,480,false);cam.aspect=1;cam.updateProjectionMatrix();renderer.render(scene,cam);
+ const uri=renderer.domElement.toDataURL("image/png");
+ const a=document.createElement("a");a.href=uri;a.download="beast-arena-pose-3d-reference-480.png";a.click();
+ renderer.setSize(old.x,old.y,false);cam.aspect=aspect;cam.updateProjectionMatrix();
+ grid.visible=true;floor.visible=true;helper.visible=true;
+ status.textContent="Đã lưu PNG 480 × 480 nền trong suốt. Ảnh tham khảo, chưa phải sprite game.";
+});
+selectPreset("tpose");
+function animate(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){phase=(phase+dt*speed/1.15)%1;poseFor(action,phase);byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";}
+ orbit.update();renderer.render(scene,cam);requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script></body></html>

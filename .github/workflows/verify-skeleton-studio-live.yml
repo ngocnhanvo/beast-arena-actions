@@ -2,7 +2,7 @@ name: Beast Arena - Verify live Skeleton Studio and approved game
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/verify-skeleton-studio-live.yml', 'static/skeleton-studio/**']
+    paths: ['.github/workflows/verify-skeleton-studio-live.yml', 'static/skeleton-studio/**', 'static/pose-studio/**']
   workflow_dispatch:  # rerun real Pages verification after a delayed Pages publication
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('soft_js',root+'skeleton-studio/idle-soft-v1.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('pose3d',root+'pose-studio/'),('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('soft_js',root+'skeleton-studio/idle-soft-v1.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -30,7 +30,12 @@ jobs:
                           body=resp.read(128000)
                           status=resp.status
                       if status!=200: raise RuntimeError('HTTP_'+str(status))
-                      if name=='editor':
+                      if name=='pose3d':
+                          text=body.decode('utf-8')
+                          assert 'POSE STUDIO 3D' in text and 'OrbitControls' in text and 'TransformControls' in text, 'POSE_STUDIO_NOT_LIVE'
+                          assert 'beast-arena/pose-studio-3d-v1' in text and 'three@0.180.0' in text, 'POSE_STUDIO_3D_VERSION_MISSING'
+                          assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
+                      elif name=='editor':
                           text=body.decode('utf-8')
                           assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'
                           assert 'frame-grid frame-strip' in text and 'class="agent-fold"' in text and 'height:100dvh' in text and 'overscroll-behavior:contain' in text, 'EDITOR_FIXED_STAGE_LAYOUT_MISSING'
