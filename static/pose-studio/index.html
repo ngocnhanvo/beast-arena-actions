@@ -832,8 +832,19 @@ function syncHandIKHandles(){
   handIKHandles[side].quaternion.copy(cam.quaternion);
  }
 }
-function applyHandIK(side,target){
- const result=solveHandIKTarget(side,target,joints,clampBone);
+function applyHandIK(side,target,desiredHandWorld){
+ const wrist=joints[side+"Wrist"];
+ const requested=desiredHandWorld||wrist.getWorldQuaternion(new THREE.Quaternion());
+ const result=solveHandIKTarget(side,target,joints,clampBone,mirroredElbows);
+ if(byId("ikKeepHandFacing").checked&&Number.isFinite(result.error)){
+  // Preserve world hand facing only as far as the existing wrist limits allow.
+  const parentWorld=wrist.parent.getWorldQuaternion(new THREE.Quaternion());
+  const desiredLocal=parentWorld.invert().multiply(requested);
+  wrist.rotation.setFromQuaternion(desiredLocal,"XYZ");
+  clampBone(side+"Wrist");
+  wrist.updateWorldMatrix(true,false);
+  result.handTurnLimited=wrist.getWorldQuaternion(new THREE.Quaternion()).angleTo(requested)>THREE.MathUtils.degToRad(20);
+ }
  markFrameDirty();updateSliders();syncHandIKHandles();
  return result;
 }
@@ -845,14 +856,25 @@ function setHandIKMode(value){
  byId("ikStatus").textContent=message;status.textContent=message;
 }
 byId("ikEnabled").addEventListener("change",e=>setHandIKMode(e.target.checked));
+byId("resetBothArms").addEventListener("click",()=>{
+ pause();
+ for(const side of ["right","left"]){
+  for(const part of ["Shoulder","Elbow","Wrist"])setBone(side+part);
+ }
+ markFrameDirty();updateSliders();syncHandIKHandles();
+ byId("ikStatus").textContent="Hai tay dang ngang, cả khuỷu và cổ tay về 0°. Thân và chân giữ nguyên.";
+ status.textContent=byId("ikStatus").textContent;
+});
 document.querySelectorAll("[data-ik-chest]").forEach(button=>button.addEventListener("click",()=>{
  setHandIKMode(true);
  const side=button.dataset.ikChest,dir=side==="right"?-1:1;
  spine.updateWorldMatrix(true,false);
  const target=spine.localToWorld(new THREE.Vector3(dir*.20,.69,.65));
- const result=applyHandIK(side,target);
+ const handWorld=joints[side+"Wrist"].getWorldQuaternion(new THREE.Quaternion());
+ const result=applyHandIK(side,target,handWorld);
  const message=(side==="right"?"Tay phải":"Tay trái")+" → trước ngực. "+
- (result.limited?"Đã dừng tại giới hạn gần nhất; thử chỉnh tiếp bằng vòng kéo.":"Vai và khuỷu đã gập theo mục tiêu.");
+ (result.limited?"Đã dừng tại giới hạn gần nhất; thử chỉnh tiếp bằng vòng kéo.":"Vai và khuỷu đã gập theo mục tiêu.")+
+ (result.handTurnLimited?" Cổ tay đã chạm giới hạn nên không giữ được hoàn toàn hướng bàn tay.":"");
  byId("ikStatus").textContent=message;status.textContent=message;
 }));
 function updateIKRay(e){
@@ -880,7 +902,8 @@ function onHandIKPointerDown(e){
  const point=ikRay.ray.intersectPlane(plane,new THREE.Vector3());
  if(!point)return;
  e.preventDefault();e.stopImmediatePropagation();
- handIKDrag={side,plane,offset:wrist.clone().sub(point),pointerId:e.pointerId};
+ handIKDrag={side,plane,offset:wrist.clone().sub(point),pointerId:e.pointerId,
+  worldHand:joints[side+"Wrist"].getWorldQuaternion(new THREE.Quaternion())};
  renderer.domElement.setPointerCapture(e.pointerId);
  pause();orbit.enabled=false;gizmo.enabled=false;
  byId("ikStatus").textContent="Đang kéo "+(side==="right"?"tay phải":"tay trái")+
@@ -891,9 +914,10 @@ function onHandIKPointerMove(e){
  e.preventDefault();e.stopImmediatePropagation();updateIKRay(e);
  const point=ikRay.ray.intersectPlane(handIKDrag.plane,new THREE.Vector3());
  if(!point)return;
- const result=applyHandIK(handIKDrag.side,point.add(handIKDrag.offset));
+ const result=applyHandIK(handIKDrag.side,point.add(handIKDrag.offset),handIKDrag.worldHand);
  byId("ikStatus").textContent=(handIKDrag.side==="right"?"Tay phải":"Tay trái")+
   (result.limited?" · đã chạm giới hạn, không kéo giãn hoặc bẻ ngược.":" · đang gập theo mục tiêu.")+
+  (result.handTurnLimited?" Cổ tay không giữ được hoàn toàn hướng bàn tay.":"")+
   " Sai lệch "+(Number.isFinite(result.error)?result.error.toFixed(2):"—")+"m.";
 }
 function onHandIKPointerUp(e){
@@ -931,6 +955,7 @@ byId("save").addEventListener("click",()=>{
  const current=grabPose();
  const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
   pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
+   armFrameProfile:mirroredElbows?ARM_FRAME_PROFILE:LEGACY_ARM_FRAME_PROFILE,
   jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v3",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
@@ -946,6 +971,9 @@ byId("loadFile").addEventListener("change",async e=>{
   if(!["beast-arena/pose-studio-3d-v1",POSE_SCHEMA_V2].includes(data.schema))throw Error("Không đúng định dạng pose 3D.");
   pause();
   const rejectedRig=data.rigProfile===REJECTED_RIG_PROFILE;
+  const legacyFile=data.armFrameProfile!==ARM_FRAME_PROFILE;
+  // Old JSON has no armFrameProfile: use exact legacy FK without rewriting angles.
+  setArmFrameMode(!legacyFile);
   let repaired=0;
   const restoreOldPose=pose=>{
    if(rejectedRig&&restoreRejectedRightElbow(pose))repaired++;
@@ -986,6 +1014,7 @@ byId("loadFile").addEventListener("change",async e=>{
   refreshTimeline();
   status.textContent="✓ Đã nạp pose, clip và các frame sửa. "+
    (repaired?("Đã khôi phục khuỷu phải ở "+repaired+" pose/frame từ bản cp81 bị lỗi. "):"")+
+   (legacyFile?"Đang giữ rig khuỷu cũ để bảo toàn hình tay; có thể bật rig đối xứng v3 ở panel IK. ":"Rig khuỷu đối xứng v3 đã nạp. ")+
    "Giới hạn khớp vẫn theo trạng thái đang chọn.";
  }catch(err){status.textContent="Không thể nạp JSON: "+err.message;}finally{e.target.value="";}
 });
