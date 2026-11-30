@@ -47,6 +47,9 @@ jobs:
                           assert 'for(let k=-1;k<=1;k++)ball(wrist' not in text, 'POSE_STUDIO_OLD_FINGER_BUMPS_LIVE'
                           assert 'function setPalmFacing(side,direction)' in text and 'data-palm-side="left"' in text and 'data-palm-side="right"' in text, 'POSE_STUDIO_PALM_DIRECTION_NOT_LIVE'
                           assert 'x:[-125,125]' in text and 'targetInParent=projected.normalize()' in text, 'POSE_STUDIO_FOREARM_ROLL_NOT_LIVE'
+                          assert 'const HAND_ANATOMY=' in text and 'function palmNormalLocal(side)' in text and 'renderPalmCrease(g,dir)' in text, 'POSE_STUDIO_ANATOMICAL_HANDS_NOT_LIVE'
+                          assert 'dir*.105,.192,.079' in text and 'dir*.095,-.116' not in text, 'POSE_STUDIO_WRONG_THUMB_SIDE_LIVE'
+                          assert 'const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll)' in text and 'const alignment=realPalmWorld.dot(' in text, 'POSE_STUDIO_PALM_ACHIEVEMENT_CHECK_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')

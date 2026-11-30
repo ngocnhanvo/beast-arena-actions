@@ -105,7 +105,7 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <p id="handStatus" class="frame-hint" aria-live="polite">Mặc định hai tay nắm đấm. Đổi trước khi Đặt pose làm gốc hoặc chỉnh riêng trong từng frame Bake.</p>
 <div class="sep"></div>
 <h2>6. Lật ngửa / úp lòng bàn tay</h2>
-<p class="hint">Xoay dọc cẳng tay (trục X của khớp cổ tay), không xoay cả cánh tay. Nút Ngửa hướng lòng bàn tay lên trời; Úp hướng xuống đất. Nắm đấm khó thấy mặt lòng bàn tay, nên chọn kiểu Chưởng để quan sát dễ hơn.</p>
+<p class="hint">Lòng bàn tay kiểu Chưởng có hai đường nếp mảnh; mu bàn tay trơn. Nút Ngửa hướng chính mặt có nếp lên trên, Úp hướng xuống. Hai tay giữ đúng phía ngón cái, không lật nhầm tay trái/phải.</p>
 <label>Tay phải</label>
 <div class="palm-buttons"><button data-palm-side="right" data-palm-dir="up">Ngửa ↑</button><button data-palm-side="right" data-palm-dir="neutral">Giữa</button><button data-palm-side="right" data-palm-dir="down">Úp ↓</button></div>
 <label>Tay trái</label>
@@ -200,6 +200,35 @@ for(const dir of [-1,1]){
 // The fist is one rounded mitten with one integrated thumb; no floating knuckle beads.
 const handVariants={right:Object.create(null),left:Object.create(null)};
 const currentHands={right:"fist",left:"fist"};
+// Anatomical hand frame in the straight-arm T-pose: fingers point outward,
+// thumbs point upward on BOTH sides, and the front (+Z) is the palmar surface.
+// Chirality is opposite across right/left fingers; never mirror only the thumb.
+const HAND_ANATOMY={
+ right:{fingers:new THREE.Vector3(-1,0,0),thumb:new THREE.Vector3(0,1,0),chirality:-1},
+ left:{fingers:new THREE.Vector3(1,0,0),thumb:new THREE.Vector3(0,1,0),chirality:1}
+};
+function palmNormalLocal(side){
+ const frame=HAND_ANATOMY[side];
+ return new THREE.Vector3().crossVectors(frame.fingers,frame.thumb).multiplyScalar(frame.chirality).normalize();
+}
+// A faint palmar crease is visible ONLY on the actual inner face, never on the back.
+// This makes palm-up vs palm-down unambiguous even at oblique camera angles.
+function renderPalmCrease(group,dir){
+ const curves=[
+  [[.065,-.045,.082],[.145,.017,.086],[.242,-.028,.082]],
+  [[.070,.050,.082],[.120,.078,.086],[.190,.045,.082]]
+ ];
+ for(const pts of curves){
+  const curve=new THREE.QuadraticBezierCurve3(
+   new THREE.Vector3(dir*pts[0][0],pts[0][1],pts[0][2]),
+   new THREE.Vector3(dir*pts[1][0],pts[1][1],pts[1][2]),
+   new THREE.Vector3(dir*pts[2][0],pts[2][1],pts[2][2])
+  );
+  const crease=new THREE.Mesh(new THREE.TubeGeometry(curve,12,.008,5,false),
+   new THREE.MeshBasicMaterial({color:skinInner,transparent:true,opacity:.72,depthWrite:false}));
+  crease.raycast=()=>{};group.add(crease);
+ }
+}
 function handBlock(parent,l,h,d,r,position,owner){
  return art(parent,new RoundedBoxGeometry(l,h,d,4,r),skin,position,0,owner);
 }
@@ -211,17 +240,19 @@ function makeHandVariant(wrist,side,dir,style){
  const id=side+"Wrist";
  if(style==="fist"){
   handBlock(g,.390,.315,.285,.082,[dir*.17,0,0],id);
-  ball(g,.079,skin,[dir*.095,-.108,.13],id,1.06,.75,.82);
+  ball(g,.075,skin,[dir*.092,.137,.125],id,1.06,.80,.87);
  }else if(style==="palm"){
   handBlock(g,.290,.295,.140,.055,[dir*.145,0,0],id);
   [.225,.280,.265,.205].forEach((len,i)=>{
    handDigit(g,dir,len,.037,[dir*(.31+len*.42),(i-1.5)*.079,0],0,id);
   });
-  handDigit(g,dir,.184,.059,[dir*.11,-.167,.065],-dir*.59,id);
+  // True radial thumb rises along +Y in a palms-forward T-pose (both hands).
+  capsule(g,.195,.052,skin,[dir*.105,.192,.079],-dir*.52,id);
+  renderPalmCrease(g,dir);
  }else if(style==="chop"){
   // Tight fingers share one beveled long blade surface, unlike spread palm.
   handBlock(g,.505,.205,.118,.043,[dir*.244,.025,0],id);
-  ball(g,.065,skin,[dir*.124,-.106,.072],id,1.00,.70,.82);
+  ball(g,.065,skin,[dir*.124,.112,.071],id,1.00,.70,.82);
  }else if(style==="claw"){
   handBlock(g,.274,.276,.155,.055,[dir*.145,0,0],id);
   for(let i=0;i<4;i++){
@@ -229,17 +260,17 @@ function makeHandVariant(wrist,side,dir,style){
    handDigit(g,dir,.169,.043,[dir*.333,y,0],0,id);
    handDigit(g,dir,.147,.039,[dir*.447,y-.064,.01],-dir*.77,id);
   }
-  ball(g,.071,skin,[dir*.100,-.142,.083],id,1,.84,.85);
+  ball(g,.071,skin,[dir*.100,.153,.083],id,1,.84,.85);
  }else if(style==="point"){
   handBlock(g,.302,.290,.230,.071,[dir*.145,-.017,0],id);
   handDigit(g,dir,.324,.047,[dir*.416,.096,.03],0,id);
-  ball(g,.068,skin,[dir*.095,-.116,.115],id,.95,.80,.85);
+  ball(g,.068,skin,[dir*.095,.135,.115],id,.95,.80,.85);
  }else if(style==="relax"){
   handBlock(g,.268,.261,.133,.054,[dir*.144,-.02,0],id);
   [.190,.232,.211,.173].forEach((len,i)=>{
    handDigit(g,dir,len,.037,[dir*(.307+len*.37),(i-1.5)*.074-.023,0],-dir*(.25+i*.085),id);
   });
-  ball(g,.066,skin,[dir*.11,-.139,.077],id,1,.82,.84);
+  ball(g,.066,skin,[dir*.11,.142,.077],id,1,.82,.84);
  }
  g.visible=style==="fist";
  return g;
@@ -605,38 +636,72 @@ for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).add
  if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
 });
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
-// Rotate an open palm around the local forearm X axis, not via shoulder/world-axis guessing.
-// Use the actual parent world orientation so 'Ngửa' means facing toward world +Y.
+// The palm direction uses the ANATOMICAL inner surface from the same local
+// hand frame that created the mesh, not an unverified constant +Z shortcut.
+// Solve true world-up/down under the current elbow orientation and wrist Y/Z.
 const PALM_DIRECTIONS={up:new THREE.Vector3(0,1,0),down:new THREE.Vector3(0,-1,0)};
 function setPalmFacing(side,direction){
  const name=side+"Wrist",wrist=joints[name];
  if(!wrist||!["up","neutral","down"].includes(direction))return;
  pause();chooseJoint(name);
- let wanted=0;
+ const rotation=wrist.rotation;
+ const otherY=rotation.y,otherZ=rotation.z;
+ const currentX=THREE.MathUtils.radToDeg(rotation.x);
+ let wanted=0,clipped=false;
  if(direction!=="neutral"){
   wrist.parent.updateWorldMatrix(true,false);
   const parentRotation=wrist.parent.getWorldQuaternion(new THREE.Quaternion());
   const forearmWorld=new THREE.Vector3(1,0,0).applyQuaternion(parentRotation).normalize();
   const desiredWorld=PALM_DIRECTIONS[direction];
   const projected=desiredWorld.clone().addScaledVector(forearmWorld,-desiredWorld.dot(forearmWorld));
-  if(projected.lengthSq()<1e-4){
-   const msg="Cẳng tay đang gần thẳng đứng, không xác định được mặt ngửa/úp bằng cách xoay dọc cẳng tay. Hãy chỉnh cánh tay nằm ngang hơn.";
+  if(projected.lengthSq()<0.04){
+   const msg="Cẳng tay gần như thẳng đứng: chỉ xoay dọc cẳng tay chưa thể làm lòng bàn tay ngửa/úp. Hãy hạ tay xuống một chút.";
    byId("palmStatus").textContent=msg;status.textContent=msg;return;
   }
   const targetInParent=projected.normalize().applyQuaternion(parentRotation.clone().invert());
-  // A local +Z palm normal rotated by local X: (y,z)=(-sin(x),cos(x)).
-  wanted=THREE.MathUtils.radToDeg(Math.atan2(-targetInParent.y,targetInParent.z));
+  const anatomicalPalm=palmNormalLocal(side);
+  const withoutRoll=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,otherY,otherZ,"XYZ"));
+  const baseline=anatomicalPalm.clone().applyQuaternion(withoutRoll);
+  // Rx(x) transforms its Y/Z plane by -x when measured as atan2(Y,Z).
+  // This also accounts for the wrist's existing Y/Z; the prior formula did not.
+  const raw=THREE.MathUtils.radToDeg(
+   Math.atan2(baseline.y,baseline.z)-Math.atan2(targetInParent.y,targetInParent.z)
+  );
+  const limits=jointLimitsEnabled?JOINT_LIMITS[name].x:[-180,180];
+  const candidates=[-720,-360,0,360,720].map(offset=>raw+offset)
+   .filter(angle=>angle>=limits[0]&&angle<=limits[1]);
+  if(candidates.length){
+   wanted=candidates.reduce((best,value)=>Math.abs(value-currentX)<Math.abs(best-currentX)?value:best);
+  }else{
+   // Impossible within the hard-stop range: choose the endpoint that faces
+   // the requested global direction best, never label it a successful flip.
+   const score=x=>{
+    const q=new THREE.Quaternion().setFromEuler(
+     new THREE.Euler(THREE.MathUtils.degToRad(x),otherY,otherZ,"XYZ"));
+    return anatomicalPalm.clone().applyQuaternion(q).applyQuaternion(parentRotation).dot(desiredWorld);
+   };
+   wanted=score(limits[0])>score(limits[1])?limits[0]:limits[1];
+   clipped=true;
+  }
  }
- const rotation=wrist.rotation,otherY=rotation.y,otherZ=rotation.z;
  wrist.rotation.set(THREE.MathUtils.degToRad(wanted),otherY,otherZ,"XYZ");
- const limited=clampBone(name);
+ clipped=clampBone(name)||clipped;
  markFrameDirty();updateSliders();
- const type=currentHands[side];
- const note=limited?" — đã chạm giới hạn cẳng tay. Có thể đổi góc tay hoặc tắt khóa nếu cần tư thế đặc biệt.":" — đã lưu hướng xoay vào pose đang chỉnh.";
- const description={up:"ngửa (hướng lên)",neutral:"trung tính",down:"úp (hướng xuống)"}[direction];
- const msg=(side==="left"?"Tay trái":"Tay phải")+" "+description+note+
-  (type==="fist"?" Dùng kiểu Chưởng để nhìn rõ lòng bàn tay.":"");
- byId("palmStatus").textContent=msg;status.textContent=msg;
+ wrist.updateWorldMatrix(true,false);
+ const type=currentHands[side],sideLabel=side==="left"?"Tay trái":"Tay phải";
+ const orient={up:"ngửa",neutral:"trung tính",down:"úp"}[direction];
+ let note=" Đã lưu góc vào pose/frame đang chỉnh.";
+ if(direction!=="neutral"){
+  const realPalmWorld=palmNormalLocal(side).applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion()));
+  const alignment=realPalmWorld.dot(PALM_DIRECTIONS[direction]);
+  note=alignment>.82
+   ? " Mặt lòng bàn tay đã "+orient+" theo hướng đã chọn."
+   : " Chưa đạt hướng "+orient+" hoàn toàn: giới hạn khớp hoặc góc cẳng tay hiện tại đang cản trở.";
+ }
+ if(clipped)note+=" Đã dừng tại giới hạn xoay cẳng tay.";
+ if(type==="fist")note+=" Chọn Chưởng để thấy dấu nếp mặt lòng bàn tay.";
+ const message=sideLabel+" · "+orient+"."+note;
+ byId("palmStatus").textContent=message;status.textContent=message;
 }
 document.querySelectorAll("[data-palm-side]").forEach(button=>{
  button.addEventListener("click",()=>setPalmFacing(button.dataset.palmSide,button.dataset.palmDir));
