@@ -25,6 +25,9 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 .sep{height:1px;background:#31465c;margin:14px 0}
 .value{float:right;color:#82bffe;font-variant-numeric:tabular-nums}
 .license{font-size:11px;line-height:1.45}
+.limit-switch{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:10px;background:#1d3956;border:1px solid #41698b;border-radius:10px;font-size:13px;font-weight:700;color:#e4f3ff;cursor:pointer}
+.limit-switch input{width:18px;height:18px;accent-color:#40c79a;flex-shrink:0}
+.limit-info{margin:8px 0 11px;padding:9px 11px;font-size:11px;line-height:1.6;border-radius:8px;border:1px solid #32546d;background:#102c44;color:#cce4f7}
 @media(max-width:1000px){html,body{overflow:auto}.app{height:auto;grid-template-columns:1fr}.left,.right{border:0}#stage{height:55vh;min-height:390px;grid-row:1}.left{grid-row:2}.right{grid-row:3}.actions{grid-template-columns:repeat(4,1fr)}header{height:auto;min-height:64px}}
 @media(max-width:540px){.actions{grid-template-columns:repeat(2,1fr)}header{padding:12px;display:block}h1{margin-bottom:7px}#stage{min-height:360px}}
 </style>
@@ -58,14 +61,15 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 </main>
 <aside class="right">
 <section class="group"><h2>4. Chỉnh khớp trực tiếp</h2>
-<p class="hint">Bấm vào tay/chân nhân vật để chọn bộ phận, rồi kéo các vòng xoay 3D. Hoặc dùng thanh điều chỉnh dưới đây.</p>
-<label for="joint">Khớp đang chọn</label><select id="joint"></select>
+<label class="limit-switch" for="jointLimits"><input type="checkbox" id="jointLimits" checked> Giới hạn khớp tự nhiên</label>
+<p class="hint">Bật: khuỷu tay và đầu gối dừng ở góc gập tối đa, không bẻ ngược. Tắt: xoay tự do cả 3 trục.</p>
+<label for="joint">Khớp đang chọn</label><select id="joint"></select><div class="limit-info" id="limitInfo" aria-live="polite">Đang áp dụng giới hạn khớp…</div>
 <label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
 <label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
 <div class="sep"></div>
 <button id="resetJoint" class="wide">Đưa khớp về T-pose</button></section>
-<section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p><p>4. Chọn <b>Chính diện</b> trước khi lưu ảnh cho game 2D.</p>
+<section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Bật <b>Giới hạn khớp tự nhiên</b> để chặn bẻ ngược; tắt để xoay tự do.</p><p>4. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p>
 <div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Nhân vật 3D được dựng bằng hình học gốc mới; tỉ lệ và bảng màu dựa theo phong cách Base Idle, không nhúng pixel/tài nguyên PRIVATE. Đây là concept chưa được duyệt.</p></section>
 </aside></div>
 <script type="module">
@@ -171,15 +175,101 @@ for(const side of ["right","left"]){
 }
 const names={spine:"Thân",neck:"Cổ",head:"Đầu",rightShoulder:"Vai phải",rightElbow:"Khuỷu phải",rightWrist:"Bàn tay phải",leftShoulder:"Vai trái",leftElbow:"Khuỷu trái",leftWrist:"Bàn tay trái",rightHip:"Hông phải",rightKnee:"Gối phải",rightAnkle:"Bàn chân phải",leftHip:"Hông trái",leftKnee:"Gối trái",leftAnkle:"Bàn chân trái"};
 for(const name of Object.keys(joints)){const option=document.createElement("option");option.value=name;option.textContent=names[name];byId("joint").appendChild(option);}
+
+// Editor guardrail only, not a full biomechanics/IK or collision solver.
+// Local rig axes: elbow hinges on positive Z, knee hinges on positive X.
+const JOINT_LIMITS=Object.freeze({
+ spine:{x:[-28,28],y:[-35,35],z:[-28,28]},
+ neck:{x:[-28,28],y:[-45,45],z:[-23,23]},
+ head:{x:[-35,35],y:[-65,65],z:[-38,38]},
+ rightShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
+ leftShoulder:{x:[-115,115],y:[-95,95],z:[-150,150]},
+ rightElbow:{x:[0,0],y:[0,0],z:[0,155]},
+ leftElbow:{x:[0,0],y:[0,0],z:[0,155]},
+ rightWrist:{x:[-50,50],y:[-40,40],z:[-55,55]},
+ leftWrist:{x:[-50,50],y:[-40,40],z:[-55,55]},
+ rightHip:{x:[-105,65],y:[-45,45],z:[-42,42]},
+ leftHip:{x:[-105,65],y:[-45,45],z:[-42,42]},
+ rightKnee:{x:[0,135],y:[0,0],z:[0,0]},
+ leftKnee:{x:[0,135],y:[0,0],z:[0,0]},
+ rightAnkle:{x:[-50,40],y:[-25,25],z:[-30,30]},
+ leftAnkle:{x:[-50,40],y:[-25,25],z:[-30,30]}
+});
+let jointLimitsEnabled=true;
+const AXES=["x","y","z"];
+function normalizeAngle(deg){
+ const value=((deg+180)%360+360)%360-180;
+ return value===-180&&deg>0?180:value;
+}
+function clampBone(name){
+ if(!jointLimitsEnabled||!JOINT_LIMITS[name]||!joints[name])return false;
+ const rotation=joints[name].rotation,limit=JOINT_LIMITS[name];
+ let changed=false;
+ const next={};
+ for(const axis of AXES){
+  const original=THREE.MathUtils.radToDeg(rotation[axis]);
+  const normalized=normalizeAngle(original);
+  const [low,high]=limit[axis];
+  const safe=Math.max(low,Math.min(high,normalized));
+  if(Math.abs(safe-original)>0.0001)changed=true;
+  next[axis]=THREE.MathUtils.degToRad(safe);
+ }
+ if(changed)rotation.set(next.x,next.y,next.z,"XYZ");
+ return changed;
+}
+function clampAllBones(){
+ let corrected=0;
+ for(const name of Object.keys(joints))if(clampBone(name))corrected++;
+ return corrected;
+}
+function updateJointLimitUI(){
+ const limit=JOINT_LIMITS[selected];
+ const locked=jointLimitsEnabled;
+ for(const axis of AXES){
+  const key=axis.toUpperCase(),slider=byId("rot"+key);
+  const [lo,hi]=locked?limit[axis]:[-180,180];
+  slider.min=lo;slider.max=hi;slider.disabled=lo===hi;
+ }
+ gizmo.showX=!locked||limit.x[0]!==limit.x[1];
+ gizmo.showY=!locked||limit.y[0]!==limit.y[1];
+ gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
+ byId("limitInfo").textContent=locked
+  ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. Kéo tới ngưỡng sẽ dừng."
+  : names[selected]+" · X/Y/Z xoay tự do ±180°.";
+}
+
 const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSize(.65);
 const helper=gizmo.getHelper();scene.add(helper);
 gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
-gizmo.addEventListener("objectChange",()=>{pause();updateSliders();});
+gizmo.addEventListener("objectChange",()=>{
+ pause();
+ const stopped=clampBone(selected);
+ updateSliders();
+ if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; không thể kéo vượt ngưỡng khi bật khóa.";
+});
 let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
-function chooseJoint(name){if(!joints[name])return;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
+function chooseJoint(name){if(!joints[name])return;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateJointLimitUI();updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
 chooseJoint(selected);
-function updateSliders(){const r=joints[selected].rotation;for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){const n=Math.round(THREE.MathUtils.radToDeg(r[key]));byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";}}
-function setBone(name,x=0,y=0,z=0){if(joints[name])joints[name].rotation.set(THREE.MathUtils.degToRad(x),THREE.MathUtils.degToRad(y),THREE.MathUtils.degToRad(z));}
+function updateSliders(){
+ const r=joints[selected].rotation;
+ for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){
+  const n=Math.round(THREE.MathUtils.radToDeg(r[key]));
+  byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";
+ }
+}
+byId("jointLimits").addEventListener("change",e=>{
+ jointLimitsEnabled=e.target.checked;
+ const corrected=jointLimitsEnabled?clampAllBones():0;
+ updateJointLimitUI();updateSliders();
+ status.textContent=jointLimitsEnabled
+  ? "🔒 Đã bật khóa. "+(corrected?corrected+" khớp được đưa về giới hạn.":"Kéo khớp tới góc tối đa sẽ dừng hẳn.")
+  : "🔓 Đã tắt khóa. Có thể xoay khớp tự do cả 3 trục.";
+});
+function setBone(name,x=0,y=0,z=0){
+ if(!joints[name])return false;
+ joints[name].rotation.set(THREE.MathUtils.degToRad(x),THREE.MathUtils.degToRad(y),THREE.MathUtils.degToRad(z));
+ return clampBone(name);
+}
 function resetAll(){for(const name of Object.keys(joints))setBone(name);spine.scale.set(1,1,1);root.position.y=1.25;}
 function guardPose(){
  setBone("rightShoulder",-7,28,65);setBone("rightElbow",0,0,150);
@@ -213,10 +303,10 @@ function poseFor(name,t){
   setBone("rightHip",-a*angle);setBone("leftHip",a*angle);
   setBone("rightKnee",k*Math.max(0,-stride));setBone("leftKnee",k*Math.max(0,stride));
   setBone("rightShoulder",a*.65*angle,0,49);setBone("leftShoulder",-a*.65*angle,0,-49);
-  setBone("rightElbow",0,0,-95);setBone("leftElbow",0,0,95);
+  setBone("rightElbow",0,0,95);setBone("leftElbow",0,0,95);
   root.position.y+=name==="run"?.10*Math.abs(angle):.02*Math.abs(angle);
  }
- if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,-105+101*hit);setBone("spine",0,10*hit);}
+ if(name==="punch"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightShoulder",-15*hit,70*hit,50-47*hit);setBone("rightElbow",0,0,150-141*hit);setBone("spine",0,10*hit);}
  if(name==="kick"){guardPose();const hit=Math.sin(t*Math.PI);setBone("rightHip",-82*hit,0,5);setBone("rightKnee",40*(1-hit));setBone("leftHip",6*hit);setBone("leftKnee",12*hit);}
  if(name==="jump"){const j=Math.max(0,Math.sin(t*Math.PI*2));root.position.y+=.43*j;setBone("rightHip",-27*j,0,-10);setBone("leftHip",-27*j,0,10);setBone("rightKnee",40*j);setBone("leftKnee",40*j);setBone("rightShoulder",0,0,-30*j);setBone("leftShoulder",0,0,30*j);}
  if(name==="crouch"){setBone("rightHip",-35);setBone("leftHip",-35);setBone("rightKnee",80);setBone("leftKnee",80);root.position.y-=.22;}
@@ -235,7 +325,11 @@ byId("play").addEventListener("click",()=>{playing=!playing;byId("play").textCon
 byId("phase").addEventListener("input",e=>{pause();phase=Number(e.target.value)/100;byId("phaseVal").textContent=e.target.value+"%";poseFor(action,phase);});
 byId("speed").addEventListener("input",e=>{speed=Number(e.target.value);byId("speedVal").textContent=speed.toFixed(2).replace(/0$/,"")+"×";});
 byId("joint").addEventListener("change",e=>{pause();chooseJoint(e.target.value);});
-for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).addEventListener("input",e=>{pause();joints[selected].rotation[key]=THREE.MathUtils.degToRad(Number(e.target.value));byId("val"+suffix).textContent=e.target.value+"°";});
+for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).addEventListener("input",e=>{
+ pause();joints[selected].rotation[key]=THREE.MathUtils.degToRad(Number(e.target.value));
+ const stopped=clampBone(selected);updateSliders();
+ if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
+});
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);updateSliders();});
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
 renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
@@ -250,7 +344,7 @@ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",(
 byId("resetView").addEventListener("click",()=>viewAt("reset"));
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 byId("save").addEventListener("click",()=>{
- pause();const data={schema:"beast-arena/pose-studio-3d-v1",source:"procedural-mannequin-draft",ownerApproved:false,pose:action,bones:{},notes:"Degrees XYZ. 3D review only; not approved game art."};
+ pause();const data={schema:"beast-arena/pose-studio-3d-v1",source:"procedural-mannequin-draft",ownerApproved:false,pose:action,jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v1",bones:{},notes:"Degrees XYZ. JSON import never turns off the user's active joint lock. 3D review only."};
  for(const [name,bone] of Object.entries(joints))data.bones[name]=[bone.rotation.x,bone.rotation.y,bone.rotation.z].map(n=>Math.round(THREE.MathUtils.radToDeg(n)*100)/100);
  download("beast-arena-pose-3d-draft.json",JSON.stringify(data,null,2),"application/json");
  status.textContent="Đã xuất tư thế JSON nháp (15 khớp).";
@@ -262,9 +356,13 @@ byId("loadFile").addEventListener("change",async e=>{
   const data=JSON.parse(await file.text());
   if(data.schema!=="beast-arena/pose-studio-3d-v1"||!data.bones||typeof data.bones!=="object")throw Error("Không đúng định dạng pose 3D.");
   for(const [name,v] of Object.entries(data.bones)){if(!joints[name])continue;if(!Array.isArray(v)||v.length!==3||v.some(n=>!Number.isFinite(n)||Math.abs(n)>180))throw Error("Khớp "+name+" không hợp lệ.");}
-  pause();resetAll();for(const [name,v] of Object.entries(data.bones))if(joints[name])setBone(name,...v);
+  pause();resetAll();
+  let limited=0;
+  for(const [name,v] of Object.entries(data.bones))if(joints[name]&&setBone(name,...v))limited++;
   action="custom";document.querySelectorAll("[data-pose]").forEach(el=>el.classList.remove("active"));updateSliders();
-  status.textContent="Đã mở tư thế cá nhân. Da 3D vẫn luôn hiển thị.";
+  status.textContent=limited
+   ? "🔒 Đã nạp tư thế và giới hạn "+limited+" khớp vượt ngưỡng (khóa vẫn bật)."
+   : "Đã mở tư thế cá nhân. Da 3D vẫn luôn hiển thị.";
  }catch(err){status.textContent="Không nạp được JSON: "+err.message;}finally{e.target.value="";}
 });
 function resize(){const r=viewport.getBoundingClientRect();const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
