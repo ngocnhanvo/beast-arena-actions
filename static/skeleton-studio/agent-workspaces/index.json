@@ -11,6 +11,14 @@
       "clip": "run",
       "path": "agent-workspaces/beast-arena/base-character/run.json",
       "review": "POSES_NOT_YET_OWNER_APPROVED"
+    },
+    {
+      "id": "beast-arena/base-character/idle-art-first",
+      "project": "Beast Arena",
+      "character": "Base Character",
+      "clip": "Idle art-first",
+      "path": "agent-workspaces/beast-arena/base-character/idle-art-first.json",
+      "review": "IDLE_ART_FIRST_NOT_OWNER_APPROVED"
     }
   ]
 }

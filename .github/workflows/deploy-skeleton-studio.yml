@@ -61,6 +61,9 @@ jobs:
           assert 'id="skinPaint"' in src and 'id="skinReady"' in src and 'id="skinStatus"' in src
           assert 'id="skinReplacePack"' in src and 'id="skinClearPack"' in src and 'id="skinPackSource"' in src
           assert 'id="skinReferenceWarning"' in src and 'CHỈ ĐỐI CHIẾU IDLE GỐC' in src
+          assert 'id="skinOpenIdleWorkspace"' in src
+          assert 'base-idle-art-first-f1' in Path('static/skeleton-studio/agent-workspaces/beast-arena/base-character/idle-art-first.json').read_text()
+          assert 'beast-arena/base-character/idle-art-first' in Path('static/skeleton-studio/agent-workspaces/index.json').read_text()
           assert '07 / Chỉnh từng mảnh da' in src and '08 / Xuất và nhập thiết kế' in src
           assert src.index('04 / Sơ đồ khớp xương') < src.index('07 / Chỉnh từng mảnh da') < src.index('08 / Xuất và nhập thiết kế')
           skin=Path('static/skeleton-studio/skin-adjust.js').read_text()
@@ -70,7 +73,7 @@ jobs:
           assert "if(on && !pack)" in skin and 'partSelect.disabled=false' in skin
           assert 'skinModePanel' in skin and 'scrollIntoView' in skin
           assert 'data:image/png;base64' not in skin and 'fetch(' not in skin
-          assert len(skin)<47000
+          assert len(skin)<49000
           assert 'agent-sync.js' in src and 'id="agentEntry"' in src
           assert 'id="agentFollow"' in src and 'SkeletonStudioAgentBridge' in js
           agent=Path('static/skeleton-studio/agent-sync.js').read_text()

@@ -1,0 +1,182 @@
+{
+  "schema": "beast-arena/skeleton-studio-v2",
+  "version": 2,
+  "canvas": [
+    80,
+    80
+  ],
+  "groundY": 75,
+  "facing": "right",
+  "nearSide": "right",
+  "joints": [
+    {
+      "id": "hip",
+      "name": "Hông",
+      "parent": null,
+      "side": "center"
+    },
+    {
+      "id": "neck",
+      "name": "Cổ",
+      "parent": "hip",
+      "side": "center"
+    },
+    {
+      "id": "head",
+      "name": "Đầu",
+      "parent": "neck",
+      "side": "center"
+    },
+    {
+      "id": "rightShoulder",
+      "name": "Vai phải",
+      "parent": "neck",
+      "side": "right"
+    },
+    {
+      "id": "rightElbow",
+      "name": "Khuỷu phải",
+      "parent": "rightShoulder",
+      "side": "right"
+    },
+    {
+      "id": "rightHand",
+      "name": "Bàn tay phải",
+      "parent": "rightElbow",
+      "side": "right"
+    },
+    {
+      "id": "leftShoulder",
+      "name": "Vai trái",
+      "parent": "neck",
+      "side": "left"
+    },
+    {
+      "id": "leftElbow",
+      "name": "Khuỷu trái",
+      "parent": "leftShoulder",
+      "side": "left"
+    },
+    {
+      "id": "leftHand",
+      "name": "Bàn tay trái",
+      "parent": "leftElbow",
+      "side": "left"
+    },
+    {
+      "id": "rightKnee",
+      "name": "Gối phải",
+      "parent": "hip",
+      "side": "right"
+    },
+    {
+      "id": "rightAnkle",
+      "name": "Cổ chân phải",
+      "parent": "rightKnee",
+      "side": "right"
+    },
+    {
+      "id": "rightToe",
+      "name": "Mũi chân phải",
+      "parent": "rightAnkle",
+      "side": "right"
+    },
+    {
+      "id": "leftKnee",
+      "name": "Gối trái",
+      "parent": "hip",
+      "side": "left"
+    },
+    {
+      "id": "leftAnkle",
+      "name": "Cổ chân trái",
+      "parent": "leftKnee",
+      "side": "left"
+    },
+    {
+      "id": "leftToe",
+      "name": "Mũi chân trái",
+      "parent": "leftAnkle",
+      "side": "left"
+    }
+  ],
+  "frames": [
+    {
+      "id": "base-idle-art-first-f1",
+      "name": "Idle art-first · 01 (duy nhất)",
+      "durationMs": 120,
+      "rootWorldX": 0,
+      "locked": false,
+      "contacts": [
+        "rightToe",
+        "leftToe"
+      ],
+      "positions": {
+        "head": [
+          40.221,
+          18.3425
+        ],
+        "neck": [
+          40.884,
+          32.0442
+        ],
+        "hip": [
+          39.558,
+          52.5967
+        ],
+        "leftShoulder": [
+          29.3923,
+          34.4751
+        ],
+        "leftElbow": [
+          23.2044,
+          43.0939
+        ],
+        "leftHand": [
+          28.9503,
+          46.4088
+        ],
+        "rightShoulder": [
+          47.9558,
+          33.8122
+        ],
+        "rightElbow": [
+          48.1768,
+          41.326
+        ],
+        "rightHand": [
+          55.9116,
+          34.0331
+        ],
+        "leftKnee": [
+          29.1713,
+          66.0773
+        ],
+        "leftAnkle": [
+          21.6575,
+          72.9282
+        ],
+        "leftToe": [
+          28.2873,
+          74.9171
+        ],
+        "rightKnee": [
+          53.0387,
+          65.1934
+        ],
+        "rightAnkle": [
+          51.7127,
+          72.7072
+        ],
+        "rightToe": [
+          62.0994,
+          75.1381
+        ]
+      },
+      "boneLayers": {}
+    }
+  ],
+  "review": "IDLE_ART_FIRST_NOT_OWNER_APPROVED",
+  "template": "beast-arena/art-first-idle-one-frame-v1",
+  "origin": "agent-workspaces/beast-arena/base-character/idle-art-first.json"
+}

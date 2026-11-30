@@ -51,6 +51,18 @@
   function isPoseAwarePack(value) {
     return !!value && value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2';
   }
+  function isArtFirstIdlePack(value) {
+    return !!value && value.skinCompatibility==='ART_FIRST_IDLE_V1';
+  }
+  const isModelScopedPack = value => isPoseAwarePack(value)||isArtFirstIdlePack(value);
+  function compatibleDocument(value,doc) {
+    if(!value || !doc?.frames)return false;
+    if(isArtFirstIdlePack(value))return doc.frames.length===1 &&
+      doc.frames[0].id===value.workspaceFrameId;
+    if(isPoseAwarePack(value))return doc.frames.length===value.frameIds.length &&
+      doc.frames.every((f,i)=>f.id===value.frameIds[i]);
+    return true;
+  }
   // Source-only raster segments are NOT riggable skins. Their shapes come
   // from one flattened Idle pose, with arbitrary source overlap and seams.
   function isSourceOnlyPack(value) {
@@ -83,6 +95,7 @@
       w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
+        isArtFirstIdlePack(pack)?' · Idle art-first · 15 mảnh · 1 frame · NHÁP.':
         isPoseAwarePack(pack)?' · 15 lớp x 6 frame RUN6 · NHÁP.':
         isSourceOnlyPack(pack)?' · Chỉ ảnh Idle gốc, CHƯA có da RUN6.':
         isDraftPack()?' · Bản nháp, chưa duyệt.':'');
@@ -171,6 +184,18 @@
          !isSafeImage(part.image) || !Number.isFinite(part.z))
         throw Error('Bộ phận không hợp lệ: '+id);
     }
+    if(value.skinCompatibility==='ART_FIRST_IDLE_V1') {
+      const ids=['head','torso','shorts','leftUpper','leftFore','leftHand',
+        'leftThigh','leftShin','leftFoot','rightUpper','rightFore','rightHand',
+        'rightThigh','rightShin','rightFoot'];
+      if(keys.length!==15||ids.some(id=>!value.parts[id]))
+        throw Error('Idle art-first phải có đủ 15 mảnh đúng danh tính cơ thể');
+      if(typeof value.workspaceFrameId!=='string' ||
+          !/^[A-Za-z0-9_-]{1,100}$/.test(value.workspaceFrameId) ||
+          typeof value.modelId!=='string' ||
+          !/^[A-Za-z0-9_-]{1,100}$/.test(value.modelId))
+        throw Error('Bộ da Idle thiếu ID model/workspace 1 frame');
+    }
     if(value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2') {
       if(value.modelId!==undefined && (typeof value.modelId!=='string' ||
           !/^[A-Za-z0-9_-]{1,100}$/.test(value.modelId)))
@@ -200,6 +225,8 @@
   }
   async function decodePack(incoming) {
     validatePack(incoming);
+    if(isArtFirstIdlePack(incoming) && !compatibleDocument(incoming,current()))
+      throw Error('Đây là da Idle 1 frame. Hãy bấm “Mở khung Idle 1 frame” trước; không nạp lên RUN6.');
     if(isPoseAwarePack(incoming)){
       const doc=current();
       if(doc.frames.length!==incoming.frameIds.length ||
@@ -293,8 +320,13 @@
       ready.style.color='#ffd49c';
       toggle.textContent='⚠ Xem da lỗi (nháp)';
     } else if(isDraftPack()) {
-      toggle.textContent=isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
-      message(isPoseAwarePack(pack)?
+      toggle.textContent=isArtFirstIdlePack(pack)?'🎨 Xem da Idle 15 mảnh (nháp)':
+        isArtFirstIdlePack(pack)?'🎨 Xem da Idle 15 mảnh (nháp)':
+      isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
+      message(isArtFirstIdlePack(pack)?
+        'Đã nạp 15 mảnh Idle gốc cho 1 frame. Chọn mảnh tay/chân và kéo khớp vàng. '+
+        'Không làm RUN6. Phần bị che vẫn chờ duyệt.' :
+        isPoseAwarePack(pack)?
         'Đã nạp đủ 15 lớp x 6 frame. Mỗi model giữ hiệu chỉnh da riêng; '+
         'kéo chân/tay không làm phình chiều ngang. Bấm 🎨 Xem da RUN6 (nháp) '+
         'để kiểm tra, art chưa được duyệt.' :
@@ -311,13 +343,13 @@
   // legacy non-pose packs continue using their old skinParts entries.
   const activePackKey = () => String(pack?.modelId || pack?.status || 'run6-v2');
   function partAdjust(frame,id) {
-    const a=isPoseAwarePack(pack) ?
+    const a=isModelScopedPack(pack) ?
       frame.skinPartModels?.[activePackKey()]?.[id] || {} : frame.skinParts?.[id] || {};
     return {dx:Number(a.dx)||0,dy:Number(a.dy)||0,
       rotation:Number(a.rotation)||0,scale:Number(a.scale)||1};
   }
   function savePartAdjust(frame,id,a) {
-    if(isPoseAwarePack(pack)) {
+    if(isModelScopedPack(pack)) {
       frame.skinPartModels ||= {};
       frame.skinPartModels[activePackKey()] ||= {};
       frame.skinPartModels[activePackKey()][id]=a;
@@ -327,7 +359,7 @@
     }
   }
   function clearPartAdjust(frame,id) {
-    if(isPoseAwarePack(pack)) {
+    if(isModelScopedPack(pack)) {
       const edits=frame.skinPartModels?.[activePackKey()];
       if(edits)delete edits[id];
     } else if(frame.skinParts)delete frame.skinParts[id];
@@ -357,7 +389,7 @@
     const a=partAdjust(frame,id);
     // For pose-aware art, stretch along bone length while preserving
     // its anatomical thickness. No more globally fattening shins/arms.
-    const crossRatio=(isPoseAwarePack(pack)?1/sourceScale():ratio)*a.scale;
+    const crossRatio=(isModelScopedPack(pack)?1/sourceScale():ratio)*a.scale;
     return {from,to,angle:angle+a.rotation*Math.PI/180,ratio:ratio*a.scale,
       crossRatio,restAngle,dx:a.dx,dy:a.dy,z:def.z};
   }
@@ -446,6 +478,11 @@
   function draw(doc=current()) {
     if(referenceVisible){paintReferenceImage();return;}
     if(!enabled || !pack)return;
+    if(!compatibleDocument(pack,doc)){
+      setMode(false);
+      message('Đã đổi workspace. Bộ da khác đã được ẩn để không làm méo hình.',true);
+      return;
+    }
     const frame=info(doc);
     if(!frame) return;
     paintParts(frame,doc);
@@ -573,6 +610,10 @@
     e.preventDefault();
   }
   function setMode(on) {
+    if(on && pack && !compatibleDocument(pack,current())) {
+      message('Model không thuộc workspace hiện tại. Chọn đúng Idle 1 frame hoặc RUN6.',true);
+      return false;
+    }
     if(on && isSourceOnlyPack(pack)) {
       if(!referenceImage) {
         message('Model hiện tại thiếu ảnh nguồn gốc; nạp JSON đối chiếu Idle mới.',true);
@@ -651,6 +692,8 @@
     if(!pack)return message('Hãy tải model da trước khi xuất ảnh.',true);
     if(isSourceOnlyPack(pack))
       return message('Chưa thể xuất ảnh RUN6: bộ này chỉ có Idle gốc, chưa có lớp da gắn khớp hoàn chỉnh.',true);
+    if(!compatibleDocument(pack,current()))
+      return message('Sai workspace, không xuất PNG từ bộ da không phù hợp.',true);
     if((modelQuality?.incomplete || isDraftPack()) && !confirm(
       modelQuality?.incomplete ?
       'Bộ da đang thiếu '+modelQuality.sparse.length+
@@ -714,6 +757,14 @@
     }
   });
   // Remove only this local skin asset; never change Skeleton Studio motions.
+  $('skinOpenIdleWorkspace').addEventListener('click',()=>{
+    const sel=$('agentEntry'),id='beast-arena/base-character/idle-art-first';
+    if(!sel || !Array.from(sel.options).some(o=>o.value===id))
+      return message('Danh mục chưa có Idle art-first. Mở Workspace AI và Làm mới.',true);
+    sel.value=id;
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+    $('agentOpen').click(); // existing explicit confirmation; keeps all other clips
+  });
   replaceBtn.addEventListener('click',()=>fileInput.click());
   clearBtn.addEventListener('click',()=>{
     if(!pack && !legacyCached)return;
@@ -801,7 +852,9 @@
         setMode(false);
         message(modelQuality?.incomplete ?
           'Đã tìm thấy model cũ trên máy. '+modelWarning() :
-          (isPoseAwarePack(pack)?
+          (isArtFirstIdlePack(pack)?
+            'Đã khôi phục Idle art-first 15 mảnh. Xem da Idle để kéo khớp.' :
+           isPoseAwarePack(pack)?
             'Đã khôi phục 15 lớp da x 6 frame. Bấm 🎨 Xem da RUN6 (nháp) để kéo khớp.' :
             'Đã tìm thấy bộ da HD nháp. Bấm ⚠ Xem da HD (nháp) nếu muốn tự kiểm tra.'));
         ready.textContent=Object.keys(pack.parts).length+

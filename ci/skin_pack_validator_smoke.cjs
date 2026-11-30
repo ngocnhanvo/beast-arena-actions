@@ -115,6 +115,17 @@ assert.ok(src.includes('function applyPartTransform(ctx,t)'),'Missing shared wid
 assert.ok(src.includes('ctx.scale(t.ratio,t.crossRatio)'),'Bone stretch must preserve limb thickness');
 assert.ok(src.includes('if(!target)target=selectAt(p,frame,base)'),'Selected joint handle must win');
 console.log('SKIN_MODEL_SCOPED_WIDTH_LOCKED_EDIT_PASS');
+const artStart=src.indexOf('  function isArtFirstIdlePack(value) {');
+const artEnd=src.indexOf('  // Source-only raster segments',artStart);
+assert.ok(artStart>=0&&artEnd>artStart,'Missing art-first Idle mode');
+const isArtFirstIdlePack=new Function(src.slice(artStart,artEnd)+'\nreturn isArtFirstIdlePack;')();
+assert.equal(isArtFirstIdlePack({skinCompatibility:'ART_FIRST_IDLE_V1'}),true);
+assert.throws(()=>validatePack({...sample,skinCompatibility:'ART_FIRST_IDLE_V1'}),
+  /Idle art-first phải có đủ 15 mảnh/);
+assert.ok(src.includes('doc.frames.length===1'));
+assert.ok(src.includes('skinOpenIdleWorkspace'));
+assert.ok(src.includes('isModelScopedPack(pack)?1/sourceScale():ratio'));
+console.log('SKIN_ART_FIRST_IDLE_SINGLE_FRAME_GUARD_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 
