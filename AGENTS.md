@@ -104,3 +104,10 @@ Owner requires any authorized AI (ChatGPT, Codex, other GitHub agents) to create
 - The public workspace is for skeleton poses ONLY: no approved artwork, PRIVATE sprite files, tokens, credentials, or unlicensed assets. Studio agent commit is NOT approved game deployment or visual art acceptance. Protect original approved `/physics-v2/` PCK.
 - Scope-specific structural CI and strict new-marker live HTTP verification required after remote/source change. `autocheck:false` means owner still signs off visual motion.
 - Handoff checkpoint `docs/checkpoints/2026-11-30-00000055-agent-shared-workspace.md`.
+
+## 2026-11-30 — Local layered skin adjustment (no PRIVATE artwork in PUBLIC)
+- Owner requested dragging the actual arm/leg artwork to correct physical/visual placement rather than redrawing whole six-frame PNG sheets. A **generic client-only** `static/skeleton-studio/skin-adjust.js` was added to Skeleton Studio, see cp00000058.
+- Skin must first be a separate layered part pack `beast-arena/local-skin-parts-pack-v1` selected from the owner's **local disk**. Do NOT place PRIVATE Idle sprites/part pack in this PUBLIC repo or embed `data:image/png;base64` pixels into HTML/JS.
+- Drag mode Pose edits actual selected frame joint positions, preserves right/left identity and contact toes; art-offset mode adjusts per-frame `skinParts` without modifying skeleton. Exports PNG 80×80, atlas and JSON. Studio save/undo/library is reused.
+- The current PRIVATE 15-part Idle cutout pack is **ART FAIL / unapproved** due missing hidden body surfaces. The dragger is an owner correction tool, NOT an auto-vectorizer, full IK solver, finished sprite, or gameplay release.
+- When updating published editor, preserve the approved Physics V2 PCK and require exact live HTML + skin script markers and independent terminal Pages deploy. See `docs/checkpoints/2026-11-30-00000058-skin-adjust-drag-on-art.md`.
