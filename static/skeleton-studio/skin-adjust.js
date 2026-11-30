@@ -10,6 +10,8 @@
   if (!studio) return;
   const stage = $('editor');
   const canvas = $('skinOverlay');
+  const paint = $('skinPaint');
+  const ready = $('skinReady');
   const fileInput = $('skinPackFile');
   const statusNode = $('skinStatus');
   const partSelect = $('skinPartSelect');
@@ -19,6 +21,15 @@
   const toggle = $('skinModeToggle');
   const showRig = $('skinShowRig');
   const size = 80;
+  const labelById = {
+    head:'Đầu',torso:'Thân',shorts:'Quần',
+    leftUpper:'Bắp tay trái · xanh',leftFore:'Cẳng tay trái · xanh',
+    leftHand:'Bàn tay trái · xanh',rightUpper:'Bắp tay phải · cam',
+    rightFore:'Cẳng tay phải · cam',rightHand:'Bàn tay phải · cam',
+    leftThigh:'Đùi trái · xanh',leftShin:'Cẳng chân trái · xanh',
+    leftFoot:'Bàn chân trái · xanh',rightThigh:'Đùi phải · cam',
+    rightShin:'Cẳng chân phải · cam',rightFoot:'Bàn chân phải · cam'
+  };
   let pack = null, cache = {}, enabled = false, selected = 'rightUpper', drag = null;
   const clone = x => JSON.parse(JSON.stringify(x));
   const clamp = (v,lo=0,hi=80) => Math.min(hi,Math.max(lo,v));
@@ -26,6 +37,9 @@
   const message = (value,bad=false) => {
     statusNode.textContent = value;
     statusNode.style.color = bad ? '#ffb7a1' : '#bdd7f4';
+    ready.textContent = bad ? (pack?'Có lỗi · vẫn giữ model cũ':'Lỗi mở model') :
+      pack ? Object.keys(pack.parts).length+' mảnh · đã sẵn sàng' : 'Chưa nạp bộ da';
+    ready.style.color = bad ? '#ffb7a1' : pack ? '#a4edc7' : '#f5cda2';
   };
   const q = (tag,attrs={}) => {
     const el=document.createElementNS(NS,tag);
@@ -66,28 +80,37 @@
   }
   async function decodePack(incoming) {
     validatePack(incoming);
-    const rebuilt={};
-    for(const [id,part] of Object.entries(incoming.parts)) {
+    const entries=Object.entries(incoming.parts);
+    message('Đang đọc '+entries.length+' mảnh da. Giữ nguyên trang trong lúc tải...');
+    const decoded=await Promise.all(entries.map(async ([id,part])=>{
       const img=new Image();
       img.src=part.image;
-      await img.decode();
+      try { await img.decode(); }
+      catch(err) { throw Error('Ảnh của mảnh '+(labelById[id]||id)+' không mở được'); }
       const c=document.createElement('canvas');
-      c.width=incoming.canvas[0]; c.height=incoming.canvas[1];
+      c.width=incoming.canvas[0];c.height=incoming.canvas[1];
       const cx=c.getContext('2d',{willReadFrequently:true});
+      if(!cx)throw Error('Không lấy được canvas để đọc da');
       cx.drawImage(img,0,0,c.width,c.height);
       const data=cx.getImageData(0,0,c.width,c.height).data;
-      rebuilt[id]={img,pixels:data,width:c.width,height:c.height};
-    }
+      return [id,{img,pixels:data,width:c.width,height:c.height}];
+    }));
+    // Never expose an empty selection or half-loaded model to the editor.
+    const rebuilt=Object.fromEntries(decoded);
     pack=incoming;cache=rebuilt;
     partSelect.replaceChildren();
     for(const id of Object.keys(pack.parts)) {
-      const o=document.createElement('option');o.value=id;o.textContent=id;
+      const o=document.createElement('option');o.value=id;
+      o.textContent=labelById[id]||id;
       partSelect.append(o);
     }
+    partSelect.disabled=false;
     if(!pack.parts[selected])selected=Object.keys(pack.parts)[0];
     partSelect.value=selected;
-    message('Đã tải '+Object.keys(pack.parts).length+' mảnh da từ máy. Nhấn Da để kéo.'+
-      (incoming.status==='DRAFT_ART_FAIL_NOT_PRODUCTION'?' Bộ da này vẫn là bản nháp.':''));
+    for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
+        'skinExportPNG','skinExportAtlas','skinExportJSON'])$(id).disabled=false;
+    message('Đã nạp đủ '+decoded.length+' mảnh. Bấm trên tay/chân trong hình để chọn rồi kéo. '+
+      (incoming.status==='DRAFT_ART_FAIL_NOT_PRODUCTION'?'Bộ hình Idle này vẫn đang thử nghiệm.':''));
     draw();
   }
   function partAdjust(frame,id) {
@@ -141,33 +164,43 @@
   function artLayer(frame,doc,highlights=false) {
     const output=q('g',{'data-private-local-art':'true'});
     const list=ordered(frame,doc);
-    for(const e of list) {
-      const g=q('g',{transform:directMatrix(e.t),'data-part-name':e.id,
-        'pointer-events':'none'});
-      const img=q('image',{x:0,y:0,width:pack.canvas[0],height:pack.canvas[1],
-        preserveAspectRatio:'none'});
-      img.setAttribute('href',pack.parts[e.id].image);
-      g.append(img);output.append(g);
-    }
     if(highlights && selected && cache[selected]) {
       const e=list.find(x=>x.id===selected);
       if(e){
-        const at=pack.restJoints[pack.parts[selected].bone[0]];
         const pos=[e.t.to[0]+e.t.dx,e.t.to[1]+e.t.dy];
         output.append(q('circle',{cx:pos[0],cy:pos[1],r:2.1,fill:'none',
           stroke:'#ffe95d','stroke-width':'.65','stroke-dasharray':'1.1 .7'}));
-        const cross=q('path',{d:'M'+(pos[0]-3)+' '+pos[1]+'h6 M'+pos[0]+' '+(pos[1]-3)+'v6',
-          fill:'none',stroke:'#ffe95d','stroke-width':'.3'});
-        output.append(cross);
+        output.append(q('path',{d:'M'+(pos[0]-3)+' '+pos[1]+'h6 M'+pos[0]+' '+(pos[1]-3)+'v6',
+          fill:'none',stroke:'#ffe95d','stroke-width':'.3'}));
       }
     }
     return output;
+  }
+  function paintParts(frame,doc) {
+    const ctx=paint.getContext('2d');
+    if(!ctx)throw Error('Trình duyệt không hỗ trợ Canvas2D');
+    ctx.setTransform(paint.width/80,0,0,paint.height/80,0,0);
+    ctx.clearRect(0,0,80,80);
+    for(const {id,t} of ordered(frame,doc)){
+      const asset=cache[id];
+      if(!asset)continue;
+      ctx.save();
+      ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
+      ctx.rotate(t.angle);
+      ctx.scale(t.ratio,t.ratio);
+      ctx.translate(-t.from[0],-t.from[1]);
+      ctx.drawImage(asset.img,0,0,pack.canvas[0],pack.canvas[1]);
+      ctx.restore();
+    }
   }
   function draw(doc=current()) {
     if(!enabled || !pack)return;
     const frame=info(doc);
     if(!frame) return;
-    canvas.replaceChildren(artLayer(frame,doc,true));
+    paintParts(frame,doc);
+    // Transparent SVG hit area enables grabbing even when the skin has holes.
+    canvas.replaceChildren(q('rect',{x:0,y:0,width:80,height:80,
+      fill:'transparent','pointer-events':'all'}),artLayer(frame,doc,true));
     if(showRig.checked){
       const g=q('g',{'pointer-events':'none',opacity:'.72'});
       for(const j of doc.joints) {
@@ -285,16 +318,24 @@
     e.preventDefault();
   }
   function setMode(on) {
+    if(on && !pack) {
+      // Do NOT hide/fade the skeleton until every part image is decoded.
+      message('Chưa có hình da để kéo. Chọn file Idle 15 mảnh ở thanh ngay trên canvas.',true);
+      return false;
+    }
     enabled=!!on;
     canvas.style.display=enabled?'block':'none';
+    paint.style.display=enabled?'block':'none';
     stage.style.pointerEvents=enabled?'none':'auto';
-    stage.style.opacity=enabled?(showRig.checked?'.28':'.06'):'1';
-    toggle.textContent=enabled?'🦴 Về xương':'🎨 Sửa da kéo thả';
+    stage.style.opacity=enabled?(showRig.checked?'.18':'.05'):'1';
+    toggle.textContent=enabled?'🦴 Về xương':'🎨 Bật chỉnh da';
     $('skinModePanel').classList.toggle('skin-active',enabled);
     if(enabled){
-      if(!pack){message('Chọn file model da ở cột bên phải, sau đó kéo trực tiếp trên nhân vật.');}
-      else draw();
+      draw();
+      // The tool panel owns an independent scrollbar; show the relevant controls.
+      $('skinModePanel').scrollIntoView({behavior:'smooth',block:'start'});
     }
+    return true;
   }
   function partChange(k,value) {
     if(!pack||!pack.parts[selected])return;
@@ -356,11 +397,24 @@
       const data=JSON.parse(await f.text());
       await decodePack(data);
       try{localStorage.setItem(PACK_KEY,JSON.stringify(data));}
-      catch(err){message('Model đã mở, nhưng trình duyệt không đủ dung lượng lưu qua lần tải lại.');}
+      catch(err){message('Da đã mở, nhưng trình duyệt thiếu dung lượng để nhớ file sau khi tải lại.',true);}
       setMode(true);
-    }catch(e){message('Không mở được model da: '+e.message,true);}
+    }catch(e){
+      message('Không mở được model da: '+e.message+'. Hãy chọn lại file JSON đúng.',true);
+      if(!pack)setMode(false);
+    }finally {
+      // Allows reselecting the SAME file after a parse/decode failure.
+      fileInput.value='';
+    }
   });
-  toggle.addEventListener('click',()=>setMode(!enabled));
+  toggle.addEventListener('click',()=>{
+    if(!pack){
+      message('Bước 1: chọn file bộ da JSON. Chỉ khi tải đủ 15 mảnh mới bật chế độ da.');
+      fileInput.click();
+      return;
+    }
+    setMode(!enabled);
+  });
   partSelect.addEventListener('change',()=>{selected=partSelect.value;draw();});
   modeSelect.addEventListener('change',()=>{draw();message(modeSelect.value==='pose'?
     'Kéo chân/tay để sửa tọa độ khớp (chân trụ được giữ khóa).':
@@ -382,9 +436,14 @@
   canvas.addEventListener('pointerup',mouseUp);
   canvas.addEventListener('pointercancel',mouseUp);
   window.addEventListener('beast:studio-render',()=>{if(!drag)draw();});
+  partSelect.disabled=true;
+  for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
+      'skinExportPNG','skinExportAtlas','skinExportJSON'])$(id).disabled=true;
+  setMode(false);
   try {
     const old=localStorage.getItem(PACK_KEY);
-    if(old)decodePack(JSON.parse(old)).catch(e=>message('Model lưu trước đó bị lỗi: '+e.message,true));
+    if(old)decodePack(JSON.parse(old)).then(()=>{
+      message('Đã tìm thấy '+Object.keys(pack.parts).length+' mảnh lưu trên máy. Bấm 🎨 Bật chỉnh da để kéo.');
+    }).catch(e=>message('Model lưu trước đó không mở được: '+e.message,true));
   } catch(e){message('Chưa có model da. Hãy chọn file riêng từ máy.');}
-  setMode(false);
 })();
