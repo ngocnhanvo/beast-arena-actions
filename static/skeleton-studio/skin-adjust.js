@@ -31,16 +31,48 @@
     rightShin:'Cẳng chân phải · cam',rightFoot:'Bàn chân phải · cam'
   };
   let pack = null, cache = {}, enabled = false, selected = 'rightUpper', drag = null;
+  let modelQuality = null, warningAcknowledged = false;
   const clone = x => JSON.parse(JSON.stringify(x));
   const clamp = (v,lo=0,hi=80) => Math.min(hi,Math.max(lo,v));
   const round = v => Math.round(v*10)/10;
   const message = (value,bad=false) => {
     statusNode.textContent = value;
-    statusNode.style.color = bad ? '#ffb7a1' : '#bdd7f4';
+    statusNode.style.color = bad ? '#ffb7a1' :
+      modelQuality?.incomplete ? '#ffd49c' : '#bdd7f4';
     ready.textContent = bad ? (pack?'Có lỗi · vẫn giữ model cũ':'Lỗi mở model') :
-      pack ? Object.keys(pack.parts).length+' mảnh · đã sẵn sàng' : 'Chưa nạp bộ da';
-    ready.style.color = bad ? '#ffb7a1' : pack ? '#a4edc7' : '#f5cda2';
+      modelQuality?.incomplete
+        ? Object.keys(pack.parts).length+' mảnh · thiếu '+modelQuality.sparse.length+' đoạn'
+        : pack ? Object.keys(pack.parts).length+' mảnh · đã sẵn sàng'
+          : 'Chưa nạp bộ da';
+    ready.style.color = bad ? '#ffb7a1' :
+      modelQuality?.incomplete ? '#ffd49c' : pack ? '#a4edc7' : '#f5cda2';
   };
+  // The user-local model may contain transparent scraps instead of whole limbs.
+  // A valid JSON file is NOT a complete 2D character skin. This gate is
+  // diagnostic, not an aesthetic approval or a replacement for owner review.
+  function inspectModelCompleteness(decoded) {
+    const limbs = /^(?:left|right)(?:Upper|Fore|Thigh|Shin)$/;
+    const sparse = [];
+    for(const [id,part] of Object.entries(decoded)) {
+      if(!limbs.test(id)) continue;
+      let painted = 0;
+      for(let i=3;i<part.pixels.length;i+=4) {
+        if(part.pixels[i]>=128) painted++;
+      }
+      // Less than ~32 visible source pixels cannot describe a full limb.
+      // Threshold is a safety warning only; do not certify larger masks.
+      if(painted < 32) sparse.push({id,painted});
+    }
+    return {incomplete:sparse.length>0,sparse};
+  }
+  function modelWarning() {
+    if(!modelQuality?.incomplete)return '';
+    const names=modelQuality.sparse.map(x=>
+      (labelById[x.id]||x.id)+' ('+x.painted+' px)').join(', ');
+    return 'Bộ da tách từ Idle THIẾU phần cơ thể: '+names+
+      '. Xương vẫn đúng. Kéo thả không thể tái tạo những pixel bị che. '+
+      'Cần bộ phận hoàn chỉnh để có hình đẹp.';
+  }
   const q = (tag,attrs={}) => {
     const el=document.createElementNS(NS,tag);
     for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v));
@@ -98,7 +130,8 @@
     }));
     // Never expose an empty selection or half-loaded model to the editor.
     const rebuilt=Object.fromEntries(decoded);
-    pack=incoming;cache=rebuilt;
+    const audit=inspectModelCompleteness(rebuilt);
+    pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
     partSelect.replaceChildren();
     for(const id of Object.keys(pack.parts)) {
       const o=document.createElement('option');o.value=id;
@@ -110,8 +143,15 @@
     partSelect.value=selected;
     for(const id of ['skinPartRotate','skinPartScale','skinResetPart',
         'skinExportPNG','skinExportAtlas','skinExportJSON'])$(id).disabled=false;
-    message('Đã nạp đủ '+decoded.length+' mảnh. Bấm trên tay/chân trong hình để chọn rồi kéo. '+
-      (incoming.status==='DRAFT_ART_FAIL_NOT_PRODUCTION'?'Bộ hình Idle này vẫn đang thử nghiệm.':''));
+    if(audit.incomplete) {
+      message(modelWarning(),true);
+      ready.textContent=decoded.length+' mảnh · thiếu '+audit.sparse.length+' đoạn';
+      ready.style.color='#ffd49c';
+      toggle.textContent='⚠ Xem da lỗi (nháp)';
+    } else {
+      message('Đã nạp '+decoded.length+' mảnh. Dùng 🎨 chỉnh da, sau đó chọn tay/chân để kéo. '+
+        (incoming.status==='DRAFT_ART_FAIL_NOT_PRODUCTION'?'Model vẫn đang chờ duyệt.':''));
+    }
     draw();
   }
   function partAdjust(frame,id) {
@@ -329,7 +369,8 @@
     paint.style.display=enabled?'block':'none';
     stage.style.pointerEvents=enabled?'none':'auto';
     stage.style.opacity=enabled?(showRig.checked?'.18':'.05'):'1';
-    toggle.textContent=enabled?'🦴 Về xương':'🎨 Bật chỉnh da';
+    toggle.textContent=enabled?'🦴 Về xương' :
+      modelQuality?.incomplete?'⚠ Xem da lỗi (nháp)':'🎨 Bật chỉnh da';
     $('skinModePanel').classList.toggle('skin-active',enabled);
     if(enabled){
       draw();
@@ -376,17 +417,22 @@
   }
   async function exportPNG(all=false) {
     if(!pack)return message('Hãy tải model da trước khi xuất ảnh.',true);
+    if(modelQuality?.incomplete && !confirm(
+      'Bộ da đang thiếu '+modelQuality.sparse.length+
+      ' đoạn tay/chân. Chỉ xuất PNG NHÁP lỗi để đối chiếu, không dùng trong game. Tiếp tục?')) return;
     try {
       const doc=current();
       if(!all) {
         const c=await rasterize(doc,activeIndex());
-        download('beast-skin-frame-'+(activeIndex()+1)+'.png',await canvasBlob(c));
+        download('beast-skin-frame-'+(activeIndex()+1)+
+          (modelQuality?.incomplete?'-DRAFT_INCOMPLETE':'')+'.png',await canvasBlob(c));
       }else {
         const atlas=document.createElement('canvas');
         atlas.width=doc.frames.length*80;atlas.height=80;
         const ctx=atlas.getContext('2d');
         for(let i=0;i<doc.frames.length;i++)ctx.drawImage(await rasterize(doc,i),i*80,0);
-        download('beast-skin-atlas-'+doc.frames.length+'x80.png',await canvasBlob(atlas));
+        download('beast-skin-atlas-'+doc.frames.length+'x80'+
+          (modelQuality?.incomplete?'-DRAFT_INCOMPLETE':'')+'.png',await canvasBlob(atlas));
       }
       message('Đã xuất PNG từ model da đang có (art vẫn chờ ông duyệt).');
     }catch(e){message('Xuất ảnh lỗi: '+e.message,true);}
@@ -399,7 +445,14 @@
       await decodePack(data);
       try{localStorage.setItem(PACK_KEY,JSON.stringify(data));}
       catch(err){message('Da đã mở, nhưng trình duyệt thiếu dung lượng để nhớ file sau khi tải lại.',true);}
-      setMode(true);
+      if(modelQuality?.incomplete) {
+        // Do not automatically replace a readable skeleton with shredded art.
+        setMode(false);
+        message(modelWarning(),true);
+        ready.textContent=Object.keys(pack.parts).length+' mảnh · thiếu '+
+          modelQuality.sparse.length+' đoạn';
+        ready.style.color='#ffd49c';
+      } else setMode(true);
     }catch(e){
       message('Không mở được model da: '+e.message+'. Hãy chọn lại file JSON đúng.',true);
       if(!pack)setMode(false);
@@ -413,6 +466,12 @@
       message('Bước 1: chọn file bộ da JSON. Chỉ khi tải đủ 15 mảnh mới bật chế độ da.');
       fileInput.click();
       return;
+    }
+    if(!enabled && modelQuality?.incomplete && !warningAcknowledged) {
+      const ok=confirm('BỘ DA CHƯA ĐỦ HÌNH\n'+modelWarning()+
+        '\n\nChỉ xem bản nháp lỗi để kiểm tra (không phải art dùng trong game)?');
+      if(!ok)return;
+      warningAcknowledged=true;
     }
     setMode(!enabled);
   });
@@ -444,7 +503,14 @@
   try {
     const old=localStorage.getItem(PACK_KEY);
     if(old)decodePack(JSON.parse(old)).then(()=>{
-      message('Đã tìm thấy '+Object.keys(pack.parts).length+' mảnh lưu trên máy. Bấm 🎨 Bật chỉnh da để kéo.');
+      if(modelQuality?.incomplete) {
+        setMode(false);
+        message('Đã tìm thấy model cũ trên máy. '+modelWarning(),true);
+        ready.textContent=Object.keys(pack.parts).length+' mảnh · thiếu '+
+          modelQuality.sparse.length+' đoạn';
+        ready.style.color='#ffd49c';
+      } else message('Đã tìm thấy '+Object.keys(pack.parts).length+
+        ' mảnh lưu trên máy. Bấm 🎨 Bật chỉnh da để kéo.');
     }).catch(e=>message('Model lưu trước đó không mở được: '+e.message,true));
   } catch(e){message('Chưa có model da. Hãy chọn file riêng từ máy.');}
 })();
