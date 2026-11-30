@@ -26,9 +26,9 @@ const sample = {
   }}
 };
 assert.equal(validatePack(sample),true,'Realistic 1-part model must validate');
-assert.throws(()=>validatePack({...sample,restJoints:{hip:[NaN,58]}}),
-  /Bộ phận không hợp lệ|Sai tọa độ khớp nguồn/,
-  'Invalid/absent joint positions must be rejected');
+assert.throws(()=>validatePack({...sample,restJoints:{...sample.restJoints,hip:[NaN,58]}}),
+  /Sai tọa độ khớp nguồn/,
+  'Non-finite joint coordinates must fail validation');
 assert.throws(()=>validatePack({...sample,parts:{bad:{
   ...sample.parts.rightUpper,bone:['missingJoint','neck']
 }}}),/Bộ phận không hợp lệ/);
