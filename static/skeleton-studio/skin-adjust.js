@@ -46,6 +46,11 @@
   const isDraftPack = () => !!pack &&
     (pack.productionRenderAllowed === false ||
       /^DRAFT|VISIBLE_SOURCE_ONLY|NOT_OWNER_APPROVED/.test(pack.status||''));
+  // Optional PRIVATE 15-layer-per-frame atlas. Canonical frame positions
+  // remain the only motion authority; source pixels never enter PUBLIC.
+  function isPoseAwarePack(value) {
+    return !!value && value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2';
+  }
   // Source-only raster segments are NOT riggable skins. Their shapes come
   // from one flattened Idle pose, with arbitrary source overlap and seams.
   function isSourceOnlyPack(value) {
@@ -78,6 +83,7 @@
       w+'×'+h+' · '+Object.keys(pack.parts).length+' mảnh'+
       (selectedFileName?' · File: '+selectedFileName:' · Đã lưu trên trình duyệt')+
       (old?' · Hãy nạp JSON 362×362 mới.':
+        isPoseAwarePack(pack)?' · 15 lớp x 6 frame RUN6 · NHÁP.':
         isSourceOnlyPack(pack)?' · Chỉ ảnh Idle gốc, CHƯA có da RUN6.':
         isDraftPack()?' · Bản nháp, chưa duyệt.':'');
     sourceNode.style.color=old?'#ffd49c':'#c5ddf5';
@@ -165,6 +171,23 @@
          !isSafeImage(part.image) || !Number.isFinite(part.z))
         throw Error('Bộ phận không hợp lệ: '+id);
     }
+    if(value.skinCompatibility==='POSE_AWARE_RIG_PARTS_V2') {
+      if(!Array.isArray(value.frameRestJoints) || value.frameRestJoints.length!==6 ||
+          !Array.isArray(value.frameIds) || value.frameIds.length!==6)
+        throw Error('Pack RUN6 thiếu điểm neo riêng cho đủ sáu frame');
+      const expected=Object.keys(value.restJoints).sort().join('|');
+      for(const joints of value.frameRestJoints) {
+        if(!joints || Object.keys(joints).sort().join('|')!==expected ||
+            Object.values(joints).some(pos=>!Array.isArray(pos)||pos.length!==2||
+              !pos.every(Number.isFinite)))
+          throw Error('Khớp RUN6 nguồn không đồng nhất giữa sáu frame');
+      }
+      for(const [id,part] of Object.entries(value.parts)) {
+        if(!Array.isArray(part.frameImages)||part.frameImages.length!==6||
+            part.frameImages.some(uri=>!isSafeImage(uri)))
+          throw Error('Lớp da RUN6 thiếu ảnh của một frame: '+id);
+      }
+    }
     for (const restPoint of Object.values(value.restJoints)) {
       if(!Array.isArray(restPoint) || restPoint.length!==2 ||
          !restPoint.every(Number.isFinite))
@@ -174,6 +197,13 @@
   }
   async function decodePack(incoming) {
     validatePack(incoming);
+    if(isPoseAwarePack(incoming)){
+      const doc=current();
+      if(doc.frames.length!==incoming.frameIds.length ||
+          doc.frames.some((f,i)=>f.id!==incoming.frameIds[i]))
+        throw Error('Pack RUN6 không khớp frame hiện tại. '+
+          'Hãy chọn workspace Base Character / run chuẩn trước khi nạp.');
+    }
     let decodedReference=null;
     if(isSafeImage(incoming.referenceIdleImage)) {
       decodedReference=new Image();
@@ -197,11 +227,38 @@
       if(!cx)throw Error('Không lấy được canvas để đọc da');
       cx.drawImage(img,0,0,c.width,c.height);
       const data=cx.getImageData(0,0,c.width,c.height).data;
-      return [id,{img,pixels:data,width:c.width,height:c.height}];
+      let frames=null;
+      if(isPoseAwarePack(incoming)){
+        frames=await Promise.all(part.frameImages.map(async (uri,i)=>{
+          const image=new Image();image.src=uri;
+          try { await image.decode(); }
+          catch(err){throw Error('Không đọc được da '+id+' frame '+(i+1));}
+          if(image.naturalWidth!==incoming.canvas[0] ||
+             image.naturalHeight!==incoming.canvas[1])
+            throw Error('Da '+id+' frame '+(i+1)+' sai kích thước');
+          const layer=document.createElement('canvas');
+          layer.width=incoming.canvas[0];layer.height=incoming.canvas[1];
+          const cx=layer.getContext('2d',{willReadFrequently:true});
+          if(!cx)throw Error('Không mở được canvas da');
+          cx.drawImage(image,0,0);
+          return {img:image,width:layer.width,height:layer.height,
+            pixels:cx.getImageData(0,0,layer.width,layer.height).data};
+        }));
+      }
+      return [id,{img,pixels:data,width:c.width,height:c.height,frames}];
     }));
     // Never expose an empty selection or half-loaded model to the editor.
     const rebuilt=Object.fromEntries(decoded);
     const audit=inspectModelCompleteness(rebuilt,incoming);
+    if(isPoseAwarePack(incoming)){
+      for(let i=0;i<6;i++){
+        const layers=Object.fromEntries(Object.entries(rebuilt).map(
+          ([id,p])=>[id,p.frames[i]]));
+        const q=inspectModelCompleteness(layers,incoming);
+        if(q.incomplete)throw Error('Da frame '+(i+1)+' thiếu hình: '+
+          q.sparse.map(x=>x.id).join(', '));
+      }
+    }
     pack=incoming;cache=rebuilt;modelQuality=audit;warningAcknowledged=false;
     referenceImage=decodedReference;referenceVisible=false;legacyCached=false;
     referenceWarning.hidden=!isSourceOnlyPack(incoming);
@@ -233,8 +290,11 @@
       ready.style.color='#ffd49c';
       toggle.textContent='⚠ Xem da lỗi (nháp)';
     } else if(isDraftPack()) {
-      toggle.textContent='⚠ Xem da HD (nháp)';
-      message('Đã nạp '+decoded.length+
+      toggle.textContent=isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':'⚠ Xem da HD (nháp)';
+      message(isPoseAwarePack(pack)?
+        'Đã nạp đúng 15 lớp da x 6 frame. Bấm 🎨 Xem da RUN6 (nháp) '+
+        'để kéo từng khớp; chưa phải art được duyệt.' :
+        'Đã nạp '+decoded.length+
         ' mảnh nguồn HD, nhưng hình thể/khớp chưa được chủ dự án duyệt. '+
         'Giữ xương; bấm ⚠ Xem da HD (nháp) nếu muốn tự kiểm tra.');
     } else {
@@ -247,8 +307,9 @@
     return {dx:Number(a.dx)||0,dy:Number(a.dy)||0,
       rotation:Number(a.rotation)||0,scale:Number(a.scale)||1};
   }
-  function transform(id,frame,doc) {
-    const def=pack.parts[id], rest=pack.restJoints;
+  function transform(id,frame,doc,index=doc.frames.indexOf(frame)) {
+    const def=pack.parts[id], rest=isPoseAwarePack(pack)?
+      pack.frameRestJoints[index]:pack.restJoints;
     const first=def.bone[0],second=def.bone[1];
     const from=rest[first]; const to=frame.positions[first];
     if(!to)return null;
@@ -280,9 +341,9 @@
     const c=Math.cos(t.angle),s=Math.sin(t.angle),a=t.ratio||1;
     return [t.from[0]+(c*x+s*y)/a,t.from[1]+(-s*x+c*y)/a];
   }
-  function ordered(frame,doc) {
+  function ordered(frame,doc,index=doc.frames.indexOf(frame)) {
     return Object.keys(pack.parts).map((id,i)=>{
-      const t=transform(id,frame,doc);
+      const t=transform(id,frame,doc,index);
       if(!t)return null;
       // Per-frame bone depth remains authoritative for anatomical side.
       const b=pack.parts[id].bone[1];
@@ -311,8 +372,9 @@
     if(!ctx)throw Error('Trình duyệt không hỗ trợ Canvas2D');
     ctx.setTransform(paint.width/80,0,0,paint.height/80,0,0);
     ctx.clearRect(0,0,80,80);
-    for(const {id,t} of ordered(frame,doc)){
-      const asset=cache[id];
+    const index=doc.frames.indexOf(frame);
+    for(const {id,t} of ordered(frame,doc,index)){
+      const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
       if(!asset)continue;
       ctx.save();
       ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
@@ -379,7 +441,8 @@
   function selectAt(p,frame,doc) {
     const list=ordered(frame,doc).reverse();
     for(const e of list){
-      const src=inversePoint(p,e.t),im=cache[e.id];
+      const src=inversePoint(p,e.t),im=isPoseAwarePack(pack)?
+        cache[e.id]?.frames?.[doc.frames.indexOf(frame)]:cache[e.id];
       if(!im)continue;
       const ix=Math.floor(src[0]),iy=Math.floor(src[1]);
       if(ix<0||iy<0||ix>=im.width||iy>=im.height)continue;
@@ -491,12 +554,18 @@
     }
     enabled=!!on;
     referenceVisible=false;
+    if(!enabled){
+      const cx=paint.getContext('2d');
+      if(cx){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,paint.width,paint.height);}
+      canvas.replaceChildren();
+    }
     canvas.style.display=enabled?'block':'none';
     paint.style.display=enabled?'block':'none';
     stage.style.pointerEvents=enabled?'none':'auto';
     stage.style.opacity=enabled?(showRig.checked?'.18':'.05'):'1';
     toggle.textContent=enabled?'🦴 Về xương' :
       modelQuality?.incomplete?'⚠ Xem da lỗi (nháp)':
+      isPoseAwarePack(pack)?'🎨 Xem da RUN6 (nháp)':
       isDraftPack()?'⚠ Xem da HD (nháp)':'🎨 Bật chỉnh da';
     $('skinModePanel').classList.toggle('skin-active',enabled);
     if(enabled){
@@ -528,13 +597,15 @@
     const frame=doc.frames[index],c=document.createElement('canvas');
     c.width=px;c.height=px;
     const ctx=c.getContext('2d');ctx.scale(px/80,px/80);
-    for(const item of ordered(frame,doc)) {
+    for(const item of ordered(frame,doc,index)) {
       const {t,id}=item;
+      const asset=isPoseAwarePack(pack)?cache[id]?.frames?.[index]:cache[id];
+      if(!asset)throw Error('Chưa có da frame '+(index+1)+': '+id);
       ctx.save();
       ctx.translate(t.to[0]+t.dx,t.to[1]+t.dy);
       ctx.rotate(t.angle);ctx.scale(t.ratio,t.ratio);
       ctx.translate(-t.from[0],-t.from[1]);
-      ctx.drawImage(cache[id].img,0,0,pack.canvas[0],pack.canvas[1]);
+      ctx.drawImage(asset.img,0,0,pack.canvas[0],pack.canvas[1]);
       ctx.restore();
     }
     return c;
@@ -593,7 +664,9 @@
           ready.textContent=Object.keys(pack.parts).length+' mảnh · thiếu '+
             modelQuality.sparse.length+' đoạn';
         } else {
-          message('Nguồn da HD đang ở trạng thái NHÁP. Bấm ⚠ xem da để tự kiểm tra.');
+          message(isPoseAwarePack(pack)?
+            'Đã nạp 15 lớp x 6 frame. Bấm 🎨 Xem da RUN6 (nháp) để kéo khớp ngay trên nhân vật.' :
+            'Nguồn da HD đang ở trạng thái NHÁP. Bấm ⚠ xem da để tự kiểm tra.');
           ready.textContent=Object.keys(pack.parts).length+' mảnh · da HD nháp';
         }
         ready.style.color='#ffd49c';
@@ -694,7 +767,9 @@
         setMode(false);
         message(modelQuality?.incomplete ?
           'Đã tìm thấy model cũ trên máy. '+modelWarning() :
-          'Đã tìm thấy bộ da HD nháp. Bấm ⚠ Xem da HD (nháp) nếu muốn tự kiểm tra.');
+          (isPoseAwarePack(pack)?
+            'Đã khôi phục 15 lớp da x 6 frame. Bấm 🎨 Xem da RUN6 (nháp) để kéo khớp.' :
+            'Đã tìm thấy bộ da HD nháp. Bấm ⚠ Xem da HD (nháp) nếu muốn tự kiểm tra.'));
         ready.textContent=Object.keys(pack.parts).length+
           (modelQuality?.incomplete?' mảnh · thiếu '+modelQuality.sparse.length+' đoạn':' mảnh · da HD nháp');
         ready.style.color='#ffd49c';

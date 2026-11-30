@@ -97,6 +97,18 @@ assert.throws(()=>validatePack({...sample,skinCompatibility:'SOURCE_REFERENCE_ON
 assert.ok(src.includes('function toggleIdleReference(show)'),'Source-only must have an original Idle review mode');
 assert.ok(src.includes('if(isSourceOnlyPack(pack))'),'Source-only can never accidentally export Run sprites');
 console.log('SKIN_IDLE_SOURCE_ONLY_GUARD_PASS');
+const poseStart=src.indexOf('  function isPoseAwarePack(value) {');
+const poseEnd=src.indexOf('  // Source-only raster segments',poseStart);
+assert.ok(poseStart>=0&&poseEnd>poseStart,'Missing pose-aware pack signature');
+const isPoseAwarePack=new Function(src.slice(poseStart,poseEnd)+
+  '\nreturn isPoseAwarePack;')();
+assert.equal(isPoseAwarePack({skinCompatibility:'POSE_AWARE_RIG_PARTS_V2'}),true);
+assert.equal(isPoseAwarePack({skinCompatibility:'SOURCE_REFERENCE_ONLY'}),false);
+assert.throws(()=>validatePack({...sample,skinCompatibility:'POSE_AWARE_RIG_PARTS_V2'}),
+  /Pack RUN6 thiếu điểm neo/);
+assert.ok(src.includes('pack.frameRestJoints[index]'),'Missing per-frame rest joints');
+assert.ok(src.includes('cache[id]?.frames?.[index]'),'Missing per-frame image lookup');
+console.log('SKIN_POSE_AWARE_SIX_FRAME_PACK_SUPPORT_PASS');
 assert.throws(()=>validatePack({...sample,sourcePixelsPerNativeUnit:0}),/Tỷ lệ pixel nguồn HD không hợp lệ/);
 console.log('SKIN_PART_COMPLETENESS_GUARD_PASS');
 

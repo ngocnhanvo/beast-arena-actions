@@ -61,6 +61,7 @@ jobs:
                           assert 'sourcePixelsPerNativeUnit' in text and 'nativePainted' in text and 'DRAFT_UNAPPROVED' in text and '⚠ Xem da HD (nháp)' in text, 'SKIN_HD_DRAFT_REVIEW_GATE_NOT_LIVE'
                           assert 'function isLegacyCutoutPack' in text and 'legacyCached=true;updateModelIdentity();setMode(false)' in text and 'localStorage.removeItem(PACK_KEY)' in text and 'skinReplacePack' in text, 'STALE_72x88_PACK_RECOVERY_NOT_LIVE'
                           assert 'function isSourceOnlyPack' in text and 'function toggleIdleReference' in text and 'paintReferenceImage' in text and 'Chưa thể xuất ảnh RUN6' in text, 'IDLE_ORIGINAL_REFERENCE_ONLY_GUARD_NOT_LIVE'
+                          assert 'function isPoseAwarePack' in text and 'pack.frameRestJoints[index]' in text and 'cache[id]?.frames?.[index]' in text and 'Xem da RUN6 (nháp)' in text, 'STUDIO_POSE_AWARE_SIX_FRAME_SKIN_NOT_LIVE'
                           assert 'for (const value of Object.values(value.restJoints))' not in text, 'SKIN_PACK_JOINT_VALIDATOR_TDZ_REGRESSION'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
