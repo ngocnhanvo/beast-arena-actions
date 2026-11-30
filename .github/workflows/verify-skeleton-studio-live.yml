@@ -18,7 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request,urllib.error,time,sys
           root='https://ngocnhanvo.github.io/beast-arena-actions/'
-          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
+          urls=[('editor',root+'skeleton-studio/'),('editor_js',root+'skeleton-studio/editor-v2.js'),('skin_js',root+'skeleton-studio/skin-adjust.js'),('run6_js',root+'skeleton-studio/run6-template.js'),('agent_js',root+'skeleton-studio/agent-sync.js'),('agent_index',root+'skeleton-studio/agent-workspaces/index.json'),('library_js',root+'skeleton-studio/library-v1.js'),('game',root+'physics-v2/'),('receipt',root+'physics-v2/release.json')]
           approved='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
           for name,url in urls:
               last=None
@@ -34,12 +34,19 @@ jobs:
                           assert 'Skeleton Studio' in text and 'editor-v2.js' in text and 'library-v1.js' in text and 'id="libraryNewProject"' in text and 'id="addJoint"' in text and 'id="boneLayer"' in text and 'id="cameraNearSide"' in text and 'id="loadRun6"' in text and 'run6-template.js' in text and 'agent-sync.js' in text and 'id="agentEntry"' in text and 'id="agentOpen"' in text and 'id="agentFollow"' in text, 'EDITOR_AGENT_UI_MISSING'
                           assert 'frame-grid frame-strip' in text and 'class="agent-fold"' in text and 'height:100dvh' in text and 'overscroll-behavior:contain' in text, 'EDITOR_FIXED_STAGE_LAYOUT_MISSING'
                           assert 'id="quickDepthPart"' in text and 'id="quickDepthLayer"' in text and 'id="quickDepthApplyAll"' in text and 'Thứ tự mặc định từ xa đến gần' in text, 'EDITOR_QUICK_LIMB_DEPTH_UI_MISSING'
+                          assert 'id="skinModeToggle"' in text and 'id="skinOverlay"' in text and 'id="skinPackFile"' in text and 'skin-adjust.js' in text and 'id="skinExportAtlas"' in text, 'EDITOR_SKIN_DRAG_UI_MISSING'
                       elif name=='editor_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/skeleton-studio-v2' in text and 'function addFrame' in text and 'function addJoint' in text and 'function defaultBoneLayer' in text and 'function effectiveBoneLayer' in text and 'data-bone' in text and 'function installRun6' in text and 'SkeletonStudioAgentBridge' in text, 'EDITOR_AGENT_BRIDGE_MISSING'
+                          assert 'getFrameIndex' in text and 'beast:studio-render' in text, 'EDITOR_SKIN_BRIDGE_MISSING'
                           assert 'function boneGroup' in text and 'function groupBoneIds' in text and 'function renderQuickDepth' in text and 'quickDepthApplyAll' in text, 'EDITOR_LIMB_DEPTH_CODE_MISSING'
                           assert "[far+'Arm']:-2" in text and "[far+'Leg']:-1" in text and "[near+'Leg']:1" in text and "[near+'Arm']:2" in text, 'EDITOR_ARM_LEG_ORDER_MISSING'
                           assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_ART_LEAK'
+                      elif name=='skin_js':
+                          text=body.decode('utf-8')
+                          assert 'beast-arena/local-skin-parts-pack-v1' in text and 'function previewUpdate' in text and 'function targetFor' in text, 'SKIN_DRAG_CODE_MISSING'
+                          assert 'function rasterize' in text and 'skinParts' in text, 'SKIN_DRAG_EXPORT_MISSING'
+                          assert 'data:image/png;base64' not in text and 'fetch(' not in text, 'PUBLIC_SKIN_ASSET_LEAK'
                       elif name=='run6_js':
                           text=body.decode('utf-8')
                           assert 'beast-arena/run6-skeleton-template-v1' in text and 'function create(existing)' in text and 'function kneeIK' in text and 'function armFK' in text, 'RUN6_TEMPLATE_MISSING'
