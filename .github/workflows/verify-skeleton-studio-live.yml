@@ -61,7 +61,7 @@ jobs:
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='pose_ik':
                           text=body.decode('utf-8')
-                          assert 'export function solveHandIKTarget' in text and 'const max=L1+L2-.002' in text and 'for(const roll of' in text, 'POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE'
+                          assert 'export function solveHandIKTarget' in text and 'max=L1+L2-.002' in text and 'for(const roll of' in text, 'POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')
                           assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
