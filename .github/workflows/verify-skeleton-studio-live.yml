@@ -34,6 +34,8 @@ jobs:
                           text=body.decode('utf-8')
                           assert 'POSE STUDIO 3D' in text and 'OrbitControls' in text and 'TransformControls' in text, 'POSE_STUDIO_NOT_LIVE'
                           assert 'beast-arena/pose-studio-3d-v1' in text and 'three@0.180.0' in text, 'POSE_STUDIO_3D_VERSION_MISSING'
+                          assert 'function idleBreath(t)' in text and 'function exportIdleSheet(tile)' in text, 'POSE_STUDIO_IDLE12_NOT_LIVE'
+                          assert 'selectPreset("idle");' in text and 'byId("idleAtlas")' in text and 'byId("idleNative")' in text, 'POSE_STUDIO_IDLE12_EXPORT_NOT_LIVE'
                           assert 'data:image/png;base64' not in text, 'POSE_STUDIO_PRIVATE_PIXELS_LEAK'
                       elif name=='editor':
                           text=body.decode('utf-8')
