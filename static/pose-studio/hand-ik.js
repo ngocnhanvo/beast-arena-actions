@@ -1,11 +1,16 @@
 import * as THREE from "three";
-// Authoring-only two bone IK. Right/left keep their original +Z elbow hinge.
+// Authoring-only 2-bone IK. Both editor channels stay +Z; the anatomical
+// right elbow is physically mirrored through paired fixed rest frames.
 export const IK_PROFILE="beast-arena/hand-target-ik-v1";
-export function solveHandIKTarget(side,target,joints,clampBone){
+export function solveHandIKTarget(side,target,joints,clampBone,mirroredElbows=true){
  const shoulder=joints[side+"Shoulder"],elbow=joints[side+"Elbow"],wrist=joints[side+"Wrist"];
- const sign=side==="right"?-1:1,L1=Math.abs(elbow.position.x),L2=Math.abs(wrist.position.x);
+ // The elbow is now nested beneath a fixed rest frame (elbow.position.x = 0).
+ // Determine actual bone lengths from world joint transforms, not child offsets.
  shoulder.parent.updateWorldMatrix(true,false);
- const origin=shoulder.getWorldPosition(new THREE.Vector3()),delta=target.clone().sub(origin),distance=delta.length();
+ const origin=shoulder.getWorldPosition(new THREE.Vector3());
+ const L1=origin.distanceTo(elbow.getWorldPosition(new THREE.Vector3()));
+ const L2=elbow.getWorldPosition(new THREE.Vector3()).distanceTo(wrist.getWorldPosition(new THREE.Vector3()));
+ const sign=side==="right"?-1:1,delta=target.clone().sub(origin),distance=delta.length();
  if(!Number.isFinite(distance)||distance<.001)return {error:Infinity,limited:true};
  const ray=delta.divideScalar(distance),max=L1+L2-.002;
  const min=Math.sqrt(L1*L1+L2*L2+2*L1*L2*Math.cos(THREE.MathUtils.degToRad(155)))+.003;
@@ -24,7 +29,10 @@ export function solveHandIKTarget(side,target,joints,clampBone){
   const upper=aim.clone().copy(origin).addScaledVector(ray,along).addScaledVector(towards,height).sub(origin).normalize();
   const fore=aim.clone().sub(origin).addScaledVector(upper,-L1).normalize();
   const sideways=fore.addScaledVector(upper,-cosine).divideScalar(Math.max(.00001,Math.sin(elbowFlex))).normalize();
-  const axisX=upper.multiplyScalar(sign),axisY=sideways.multiplyScalar(sign);
+  // In v3 the RIGHT elbow physically bends -Z; in legacy it bends +Z.
+  // LEFT always bends +Z. This basis aligns shoulder FK with that convention.
+  const axisX=upper.multiplyScalar(sign);
+  const axisY=(side==="right"&&!mirroredElbows)?sideways.multiplyScalar(sign):sideways;
   const axisZ=new THREE.Vector3().crossVectors(axisX,axisY).normalize();
   if(axisZ.lengthSq()<.9)continue;
   const matrix=new THREE.Matrix4().makeBasis(axisX,axisY,axisZ);
