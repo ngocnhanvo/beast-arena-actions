@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/deploy-skeleton-studio.yml'
+      - 'static/skeleton-studio/**'
 
 permissions:
   contents: read
@@ -33,11 +34,16 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           src=Path('static/skeleton-studio/index.html').read_text()
-          assert 'beast-arena/skeleton-studio-v1' in src
+          assert 'editor-v2.js' in src
+          js=Path('static/skeleton-studio/editor-v2.js').read_text()
+          assert 'beast-arena/skeleton-studio-v2' in js
+          assert 'function addFrame' in js and 'function addJoint' in js
           assert 'data:image/png;base64' not in src
           assert 'iVBORw0KGgo' not in src
           assert 'fetch(' not in src
-          assert len(src)<42000
+          assert len(src)<42000 and len(js)<50000
+          assert 'data:image/png;base64' not in js
+          assert 'fetch(' not in js
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
       - name: Fetch last actually approved game Pages build, no private source checkout
@@ -75,11 +81,14 @@ jobs:
           before=(out/'physics-v2/index.pck').stat().st_size
           dest=out/'skeleton-studio';dest.mkdir(exist_ok=True)
           shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
+          shutil.copyfile('static/skeleton-studio/editor-v2.js',dest/'editor-v2.js')
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
+          assert (dest/'editor-v2.js').is_file()
           print('SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY')
           print('APPROVED_PHYSICS_V2_PCK_BYTES',before)
           print('SKELETON_STUDIO_HTML_BYTES',(dest/'index.html').stat().st_size)
+          print('SKELETON_STUDIO_JS_BYTES',(dest/'editor-v2.js').stat().st_size)
           PY
       - name: Upload complete original approved site plus new editor to Pages
         uses: actions/upload-pages-artifact@v4
