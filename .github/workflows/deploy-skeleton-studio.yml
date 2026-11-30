@@ -56,6 +56,44 @@ jobs:
           assert len(run)<20000
           assert 'run6-template.js' in src and 'id="loadRun6"' in src
           assert 'function installRun6' in js
+          assert 'agent-sync.js' in src and 'id="agentEntry"' in src
+          assert 'id="agentFollow"' in src and 'SkeletonStudioAgentBridge' in js
+          agent=Path('static/skeleton-studio/agent-sync.js').read_text()
+          assert 'function pollRemote' in agent and 'function publishToGitHub' in agent
+          assert "api.github.com" in agent and "credentials:'omit'" in agent
+          assert 'data:image/png;base64' not in agent and len(agent)<30000
+          import json,re
+          folder=Path('static/skeleton-studio/agent-workspaces')
+          manifest=json.loads((folder/'index.json').read_text())
+          assert manifest['schema']=='beast-arena/skeleton-agent-workspaces-v1'
+          assert manifest['repository']=='ngocnhanvo/beast-arena-actions'
+          assert manifest['visibility']=='public-skeleton-only'
+          seen=set()
+          for entry in manifest['entries']:
+              path=entry['path']
+              assert re.fullmatch(r'agent-workspaces/[a-z0-9._/-]+\.json',path)
+              assert '..' not in path and '//' not in path and path not in seen
+              seen.add(path)
+              raw=(Path('static/skeleton-studio')/path).read_text()
+              assert len(raw)<1250000 and 'data:image/' not in raw
+              doc=json.loads(raw)
+              assert doc.get('schema')=='beast-arena/skeleton-studio-v2'
+              assert doc.get('canvas')==[80,80]
+              assert 0<=doc.get('groundY',-1)<=80
+              joints=doc['joints']; frames=doc['frames']
+              assert len(joints)>=1 and len(frames)>=1
+              ids={j['id'] for j in joints}
+              assert len(ids)==len(joints)
+              assert all(j['parent'] is None or j['parent'] in ids for j in joints)
+              for pose in frames:
+                  assert all(i in ids for i in pose['contacts'])
+                  assert set(pose['positions'])>=ids
+                  assert all(isinstance(pose['positions'][i],list) and
+                    len(pose['positions'][i])==2 and
+                    all(isinstance(v,(int,float)) and 0<=v<=80 for v in pose['positions'][i])
+                    for i in ids)
+          print('SKELETON_AGENT_WORKSPACE_VALID_PASS',len(manifest['entries']))
+
           print('PUBLIC_SKELETON_STUDIO_NO_PRIVATE_PIXELS_PASS')
           PY
       - name: Fetch last actually approved game Pages build, no private source checkout
@@ -95,17 +133,23 @@ jobs:
           shutil.copyfile('static/skeleton-studio/index.html',dest/'index.html')
           shutil.copyfile('static/skeleton-studio/editor-v2.js',dest/'editor-v2.js')
           shutil.copyfile('static/skeleton-studio/run6-template.js',dest/'run6-template.js')
+          shutil.copyfile('static/skeleton-studio/agent-sync.js',dest/'agent-sync.js')
+          shutil.copytree('static/skeleton-studio/agent-workspaces',dest/'agent-workspaces',dirs_exist_ok=True)
           shutil.copyfile('static/skeleton-studio/library-v1.js',dest/'library-v1.js')
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
           assert (dest/'editor-v2.js').is_file()
           assert (dest/'run6-template.js').is_file()
+          assert (dest/'agent-sync.js').is_file()
+          assert (dest/'agent-workspaces/index.json').is_file()
           assert (dest/'library-v1.js').is_file()
           print('SKELETON_STUDIO_SAFE_PAGES_PAYLOAD_READY')
           print('APPROVED_PHYSICS_V2_PCK_BYTES',before)
           print('SKELETON_STUDIO_HTML_BYTES',(dest/'index.html').stat().st_size)
           print('SKELETON_STUDIO_JS_BYTES',(dest/'editor-v2.js').stat().st_size)
           print('RUN6_TEMPLATE_JS_BYTES',(dest/'run6-template.js').stat().st_size)
+          print('SKELETON_AGENT_SYNC_JS_BYTES',(dest/'agent-sync.js').stat().st_size)
+          print('SKELETON_AGENT_MANIFEST_BYTES',(dest/'agent-workspaces/index.json').stat().st_size)
           print('SKELETON_LIBRARY_JS_BYTES',(dest/'library-v1.js').stat().st_size)
           PY
       - name: Upload complete original approved site plus new editor to Pages
