@@ -34,6 +34,10 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 .library-path{font-size:12px;font-weight:700;color:#f4d399;overflow-wrap:anywhere}
 .library-tree{max-height:110px;overflow:auto;padding:7px;background:#0c1d2e;border:1px solid #35506e;border-radius:8px;margin:10px 0;font-size:12px}
 .library-folder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px}.library-child{padding-left:15px}.library-grandchild{padding-left:30px}
+.depth-legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:11px;color:#c0cfe0}
+.depth-legend span{display:flex;align-items:center;gap:5px}
+.depth-legend i{display:inline-block;width:10px;height:10px;border-radius:50%}
+#editor [data-bone]{cursor:pointer}
 </style>
 </head>
 <body>
@@ -126,6 +130,35 @@ hr{border:0;border-top:1px solid var(--border);margin:20px 0}
   <label class="checkbox"><input type="checkbox" id="contactSelected"> <span id="contactLabel">Khớp là điểm trụ</span></label>
   <button id="deleteJoint" class="danger wide">Xóa khớp khỏi toàn bộ frame</button>
   <div id="warnings" class="hint"></div>
+ </section>
+ <section aria-label="Thứ tự trước sau của từng xương">
+  <h2>05B / Thứ tự trước - sau theo góc nhìn</h2>
+  <div class="field">
+   <label for="cameraNearSide">Bên cơ thể gần người xem (áp dụng mặc định)</label>
+   <select id="cameraNearSide">
+    <option value="right">Cam (phải) phía trước, xanh phía sau</option>
+    <option value="left">Xanh (trái) phía trước, cam phía sau</option>
+   </select>
+  </div>
+  <div class="depth-legend">
+   <span><i style="background:#287dd7"></i> L = xanh</span>
+   <span><i style="background:#53657b"></i> Thân = xám</span>
+   <span><i style="background:#ef743e"></i> R = cam</span>
+  </div>
+  <div class="field">
+   <label for="boneLayer">Lớp đoạn xương nối vào khớp đang chọn (chỉ frame này)</label>
+   <select id="boneLayer">
+    <option value="auto">Tự động theo góc nhìn</option>
+    <option value="-2">-2 · Rất xa (sau cùng)</option>
+    <option value="-1">-1 · Sau thân</option>
+    <option value="0">0 · Ngang thân</option>
+    <option value="1">+1 · Trước thân</option>
+    <option value="2">+2 · Rất gần (trên cùng)</option>
+   </select>
+  </div>
+  <p id="boneLayerInfo" class="hint"></p>
+  <button id="resetFrameLayers" class="wide">Đặt lại lớp tự động cho frame này</button>
+  <p>Bấm vào đoạn xương hoặc chọn khớp ở danh sách phía trên để chỉnh. Mỗi frame lưu chiều sâu riêng; màu R/L vẫn giữ đúng bên giải phẫu kể cả khi xương đi sau lưng.</p>
  </section>
  <section>
   <h2>06 / Ảnh tham chiếu (chỉ trên thiết bị)</h2>
