@@ -44,10 +44,10 @@
   };
   function defaultState() {
     return {
-      schema:SCHEMA,version:2,canvas:[80,80],groundY:75,facing:'right',
+      schema:SCHEMA,version:2,canvas:[80,80],groundY:75,facing:'right',nearSide:'right',
       joints:clone(CORE),
       frames:[{id:uid('f'),name:'Frame 01',durationMs:120,rootWorldX:0,
-        contacts:[],locked:false,positions:clone(REST)}],
+        contacts:[],locked:false,positions:clone(REST),boneLayers:{}}],
       review:'POSES_NOT_YET_OWNER_APPROVED'
     };
   }
@@ -56,6 +56,7 @@
         !Array.isArray(d.frames) || !d.frames.length || d.canvas?.[0] !== 80 ||
         d.canvas?.[1] !== 80 || !Number.isFinite(d.groundY) ||
         d.groundY < 0 || d.groundY > 80) return false;
+    if (d.nearSide !== undefined && !['right','left'].includes(d.nearSide)) return false;
     const ids = new Set();
     for (const j of d.joints) {
       if (!j || typeof j.id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(j.id) ||
@@ -74,6 +75,7 @@
         if (!at) return false;
       }
     }
+    const boneIds = new Set(d.joints.filter(j => j.parent).map(j => j.id));
     const frameIds = new Set();
     for (const f of d.frames) {
       if (!f || typeof f.id !== 'string' || frameIds.has(f.id) ||
@@ -82,6 +84,11 @@
           !Number.isFinite(f.rootWorldX) || !f.positions ||
           typeof f.positions !== 'object' || !Array.isArray(f.contacts) ||
           f.contacts.some(id => !ids.has(id))) return false;
+      if (f.boneLayers !== undefined) {
+        if (!f.boneLayers || typeof f.boneLayers !== 'object' || Array.isArray(f.boneLayers) ||
+            Object.entries(f.boneLayers).some(([id,depth]) =>
+              !boneIds.has(id) || !Number.isInteger(depth) || depth < -2 || depth > 2)) return false;
+      }
       frameIds.add(f.id);
       for (const id of ids) {
         const p = f.positions[id];
@@ -107,7 +114,7 @@
         f.stance === 'LEFT' ? 'leftToe' : null;
       return {id:uid('f'),name:'Frame ' + String(i + 1).padStart(2,'0'),
         durationMs:120,rootWorldX:Number.isFinite(f.root_world_x) ? f.root_world_x : 0,
-        contacts:side ? [side] : [],locked:!!f.locked,positions};
+        contacts:side ? [side] : [],locked:!!f.locked,positions,boneLayers:{}};
     });
     return result;
   }
@@ -213,6 +220,7 @@
     return {id:uid('f'),name:'Frame ' + String(data.frames.length+1).padStart(2,'0'),
       durationMs:source.durationMs,rootWorldX:source.rootWorldX,
       contacts:copyCurrent ? clone(source.contacts) : [],
+      boneLayers:copyCurrent ? clone(source.boneLayers || {}) : {},
       locked:false,positions};
   }
   function addFrame(copyCurrent) {
@@ -270,6 +278,7 @@
       data.joints = data.joints.filter(x => x.id !== j.id);
       for (const f of data.frames) {
         delete f.positions[j.id];
+        if (f.boneLayers) delete f.boneLayers[j.id];
         f.contacts = f.contacts.filter(x => x !== j.id);
         f.locked = false;
       }
@@ -288,7 +297,11 @@
       if (!validParent(id,value)) { alert('Không thể nối khớp vào chính nó hoặc khớp con.'); render(); return; }
     }
     if (joint(id)[key] === value) return;
-    change(() => { joint(id)[key] = value; });
+    change(() => {
+      joint(id)[key] = value;
+      if (key === 'parent' && value === null)
+        for (const f of data.frames) if (f.boneLayers) delete f.boneLayers[id];
+    });
   }
   function options(select, includeRoot, exclude) {
     const chosen = select.value;
