@@ -1,0 +1,44 @@
+import * as THREE from "three";
+// Authoring-only two bone IK. Right/left keep their original +Z elbow hinge.
+export const IK_PROFILE="beast-arena/hand-target-ik-v1";
+export function solveHandIKTarget(side,target,joints,clampBone){
+ const shoulder=joints[side+"Shoulder"],elbow=joints[side+"Elbow"],wrist=joints[side+"Wrist"];
+ const sign=side==="right"?-1:1,L1=Math.abs(elbow.position.x),L2=Math.abs(wrist.position.x);
+ shoulder.parent.updateWorldMatrix(true,false);
+ const origin=shoulder.getWorldPosition(new THREE.Vector3()),delta=target.clone().sub(origin),distance=delta.length();
+ if(!Number.isFinite(distance)||distance<.001)return {error:Infinity,limited:true};
+ const ray=delta.divideScalar(distance),max=L1+L2-.002;
+ const min=Math.sqrt(L1*L1+L2*L2+2*L1*L2*Math.cos(THREE.MathUtils.degToRad(155)))+.003;
+ const reach=THREE.MathUtils.clamp(distance,min,max),aim=origin.clone().addScaledVector(ray,reach);
+ const cosine=THREE.MathUtils.clamp((reach*reach-L1*L1-L2*L2)/(2*L1*L2),-1,1);
+ const elbowFlex=Math.acos(cosine);
+ const along=(L1*L1-L2*L2+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L1*L1-along*along));
+ const pole=new THREE.Vector3(sign*.9,.12,.58);pole.addScaledVector(ray,-pole.dot(ray));
+ if(pole.lengthSq()<.0001)pole.set(0,1,0).addScaledVector(ray,-ray.y);
+ pole.normalize();
+ const inverseParent=shoulder.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+ const originalShoulder=shoulder.rotation.clone(),originalElbow=elbow.rotation.clone();
+ let best=null;
+ for(const roll of [-1.4,-.95,-.5,0,.5,.95,1.4]){
+  const towards=pole.clone().applyAxisAngle(ray,roll);
+  const upper=aim.clone().copy(origin).addScaledVector(ray,along).addScaledVector(towards,height).sub(origin).normalize();
+  const fore=aim.clone().sub(origin).addScaledVector(upper,-L1).normalize();
+  const sideways=fore.addScaledVector(upper,-cosine).divideScalar(Math.max(.00001,Math.sin(elbowFlex))).normalize();
+  const axisX=upper.multiplyScalar(sign),axisY=sideways.multiplyScalar(sign);
+  const axisZ=new THREE.Vector3().crossVectors(axisX,axisY).normalize();
+  if(axisZ.lengthSq()<.9)continue;
+  const matrix=new THREE.Matrix4().makeBasis(axisX,axisY,axisZ);
+  shoulder.rotation.setFromQuaternion(inverseParent.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(matrix)),"XYZ");
+  clampBone(side+"Shoulder");
+  elbow.rotation.set(0,0,elbowFlex);clampBone(side+"Elbow");
+  const miss=wrist.getWorldPosition(new THREE.Vector3()).distanceToSquared(aim);
+  const move=(shoulder.rotation.x-originalShoulder.x)**2+(shoulder.rotation.y-originalShoulder.y)**2+(shoulder.rotation.z-originalShoulder.z)**2;
+  const score=miss+Math.abs(roll)*.0005+move*.0001;
+  if(!best||score<best.score)best={score,shoulder:shoulder.rotation.clone(),elbow:elbow.rotation.z};
+ }
+ if(!best){shoulder.rotation.copy(originalShoulder);elbow.rotation.copy(originalElbow);return {error:Infinity,limited:true};}
+ shoulder.rotation.copy(best.shoulder);elbow.rotation.set(0,0,best.elbow);
+ shoulder.updateWorldMatrix(true,true);
+ const error=wrist.getWorldPosition(new THREE.Vector3()).distanceTo(target);
+ return {error,limited:Math.abs(distance-reach)>.005||error>.11};
+}
