@@ -104,6 +104,9 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <label for="rotX">Xoay X <span id="valX" class="value">0°</span></label><input type="range" id="rotX" min="-180" max="180" value="0">
 <label for="rotY">Xoay Y <span id="valY" class="value">0°</span></label><input type="range" id="rotY" min="-180" max="180" value="0">
 <label for="rotZ">Xoay Z <span id="valZ" class="value">0°</span></label><input type="range" id="rotZ" min="-180" max="180" value="0">
+<label>Chọn trục kéo trực tiếp</label>
+<div class="palm-buttons" role="group" aria-label="Trục vòng kéo"><button type="button" data-drag-axis="x" aria-pressed="false">X · đỏ</button><button type="button" data-drag-axis="y" aria-pressed="false">Y · xanh lá</button><button type="button" data-drag-axis="z" aria-pressed="true">Z · xanh dương</button></div>
+<p class="hint">Chọn X/Y/Z rồi kéo vòng đúng trục đó. Vòng kéo và thanh góc dùng chung hệ trục; chọn trục sẽ tắt IK bàn tay.</p>
 <div class="ik-panel" id="handIkPanel">
 <h3>Đưa nắm đấm vào trước ngực · IK</h3>
 <label class="limit-switch" for="armMirrorFrame"><input id="armMirrorFrame" type="checkbox" checked> Gập khuỷu trái/phải đối xứng (rig mới)</label>
@@ -137,7 +140,7 @@ label{display:block;margin:9px 0 4px;color:#c9daee;font-size:12px}input[type=ran
 <div class="palm-buttons"><button data-palm-side="left" data-palm-dir="up">Ngửa ↑</button><button data-palm-side="left" data-palm-dir="neutral">Giữa</button><button data-palm-side="left" data-palm-dir="down">Úp ↓</button></div>
 <p class="frame-hint" id="palmStatus" aria-live="polite">Chọn một nút để lật tay. Bật giới hạn khớp thì cẳng tay dừng ở biên cho phép.</p>
 </section>
-<section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Bật <b>Giới hạn khớp tự nhiên</b> để chặn bẻ ngược; tắt để xoay tự do.</p><p>4. Dừng video, bấm tay hoặc chân và kéo vòng màu để sửa.</p>
+<section><h2>Hướng dẫn nhanh</h2><p>1. Khi mở, nhân vật Base Idle tự đứng thở, không phải nạp JSON.</p><p>2. Chọn <b>Base Idle12</b> để xem và xuất 12 khung hình.</p><p>3. Bật <b>Giới hạn khớp tự nhiên</b> để chặn bẻ ngược; tắt để xoay tự do.</p><p>4. Dừng video, bấm tay hoặc chân, chọn trục X/Y/Z và kéo vòng màu tương ứng.</p>
 <div class="sep"></div><p class="license">Phần hiển thị sử dụng Three.js 0.180.0 (MIT). Nhân vật 3D được dựng bằng hình học gốc mới; tỉ lệ và bảng màu dựa theo phong cách Base Idle, không nhúng pixel/tài nguyên PRIVATE. Đây là concept chưa được duyệt.</p></section>
 </aside></div>
 <script type="module">
@@ -421,9 +424,17 @@ function updateJointLimitUI(){
   const [lo,hi]=locked?limit[axis]:[-180,180];
   slider.min=lo;slider.max=hi;slider.disabled=lo===hi;
  }
- gizmo.showX=!locked||limit.x[0]!==limit.x[1];
- gizmo.showY=!locked||limit.y[0]!==limit.y[1];
- gizmo.showZ=!locked||limit.z[0]!==limit.z[1];
+ const allowed=axis=>!locked||limit[axis][0]!==limit[axis][1];
+ if(!allowed(dragAxis))dragAxis=AXES.find(allowed)||"z";
+ for(const button of document.querySelectorAll("[data-drag-axis]")){
+  const axis=button.dataset.dragAxis,active=axis===dragAxis;
+  button.disabled=!allowed(axis);
+  button.classList.toggle("active",active);
+  button.setAttribute("aria-pressed",String(active));
+ }
+ gizmo.showX=dragAxis==="x"&&allowed("x");
+ gizmo.showY=dragAxis==="y"&&allowed("y");
+ gizmo.showZ=dragAxis==="z"&&allowed("z");
  byId("limitInfo").textContent=locked
   ? names[selected]+" · X "+limit.x.join("…")+"° · Y "+limit.y.join("…")+"° · Z "+limit.z.join("…")+"°. "+
     (selected.endsWith("Elbow")?"Khuỷu chỉ gập Z 0–155°. Muốn đưa tay trước ngực hãy dùng kéo IK bên dưới.":
@@ -439,12 +450,21 @@ const gizmoProxy=new THREE.Group();scene.add(gizmoProxy);
 const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSpace("local");gizmo.setSize(.65);gizmo.attach(gizmoProxy);
 const helper=gizmo.getHelper();scene.add(helper);
 let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
-let dragSession=null;
+let dragSession=null,dragAxis="z";
+// For intrinsic XYZ, q=parent*Rx*Ry*Rz. The physical axes of individual
+// channels are parent*X, parent*Rx*Y, parent*Rx*Ry*Z, NOT the fully
+// rotated bone's X/Y/Z. Show a single exact channel ring to avoid ambiguity.
+function channelFrameQuaternion(name,axis){
+ const c=jointChannels[name],d=THREE.MathUtils.degToRad;
+ const prefix=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+  axis==="x"?0:d(c.x),axis==="z"?d(c.y):0,0,"XYZ"));
+ return joints[name].parent.getWorldQuaternion(new THREE.Quaternion()).multiply(prefix);
+}
 function syncGizmoProxy(force=false){
  if(!joints[selected]||(!force&&gizmo.dragging))return;
  joints[selected].updateWorldMatrix(true,false);
  joints[selected].getWorldPosition(gizmoProxy.position);
- joints[selected].getWorldQuaternion(gizmoProxy.quaternion);
+ gizmoProxy.quaternion.copy(channelFrameQuaternion(selected,dragAxis));
  gizmoProxy.scale.set(1,1,1);gizmoProxy.updateMatrixWorld(true);
 }
 function signedProxyTwistDegrees(current,start,axisWorld){
@@ -460,7 +480,7 @@ gizmo.addEventListener("dragging-changed",event=>{
 gizmo.addEventListener("mouseDown",()=>{
  pause();
  const axis=gizmo.axis;
- if(!joints[selected]||!["X","Y","Z"].includes(axis)){dragSession=null;return;}
+ if(!joints[selected]||axis!==dragAxis.toUpperCase()){dragSession=null;return;}
  const key=axis.toLowerCase(),startQuaternion=gizmoProxy.quaternion.clone();
  const localAxis={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}[key];
  dragSession={bone:selected,axis:key,start:snapshotChannels(jointChannels,selected),
@@ -482,11 +502,20 @@ gizmo.addEventListener("objectChange",()=>{
  if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn; kéo tiếp không đổi chiều hoặc wrap sang phía ngược.";
 });
 function chooseJoint(name){
- if(!joints[name])return;dragSession=null;selected=name;syncGizmoProxy(true);gizmo.attach(gizmoProxy);
+ if(!joints[name]||gizmo.dragging)return;
+ if(name!==selected)dragAxis=/Knee|Hip|Wrist|Ankle$/.test(name)?"x":"z";
+ dragSession=null;selected=name;gizmo.axis=null;gizmo.attach(gizmoProxy);
  byId("joint").value=name;updateJointLimitUI();updateSliders();
- status.textContent="Đang chỉnh "+names[name]+" — vòng xoay dùng góc giải phẫu ổn định, không đọc ngược Euler từ model.";
+ status.textContent="Đang chỉnh "+names[name]+" — chọn trục X/Y/Z rồi kéo vòng cùng trục.";
 }
 chooseJoint(selected);
+for(const button of document.querySelectorAll("[data-drag-axis]"))button.addEventListener("click",()=>{
+ if(gizmo.dragging||button.disabled)return;
+ if(handIKEnabled)setHandIKMode(false);
+ pause();dragAxis=button.dataset.dragAxis;dragSession=null;gizmo.axis=null;
+ updateJointLimitUI();updateSliders();
+ status.textContent=names[selected]+" · kéo vòng trục "+dragAxis.toUpperCase()+" hoặc dùng thanh góc.";
+});
 function updateSliders(){
  const c=jointChannels[selected];
  for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){
@@ -979,6 +1008,7 @@ byId("save").addEventListener("click",()=>{
   pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
    armFrameProfile:mirroredElbows?ARM_FRAME_PROFILE:LEGACY_ARM_FRAME_PROFILE,
   jointStateProfile:"beast-arena/stable-local-channels-v2",
+   dragAxisProfile:"beast-arena/xyz-channel-prefix-v1",
   jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v4-stable-channels",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};

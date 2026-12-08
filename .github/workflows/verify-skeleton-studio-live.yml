@@ -40,6 +40,7 @@ jobs:
                           assert 'gizmo.showX=' in text and 'function clampJointChannels(name)' in text, 'POSE_STUDIO_JOINT_HARD_STOP_NOT_LIVE'
                           assert 'gizmo.setSpace("local")' in text and 'gizmo.attach(gizmoProxy)' in text and 'signedProxyTwistDegrees' in text, 'POSE_STUDIO_STABLE_PROXY_GESTURE_NOT_LIVE'
                           assert 'jointStateProfile:"beast-arena/stable-local-channels-v2"' in text and 'gizmo.rotationAxis[axis]' not in text, 'POSE_STUDIO_EULER_BRANCH_FIX_NOT_LIVE'
+                          assert 'dragAxisProfile:"beast-arena/xyz-channel-prefix-v1"' in text and 'channelFrameQuaternion(selected,dragAxis)' in text and 'data-drag-axis="x"' in text and 'data-drag-axis="y"' in text and 'data-drag-axis="z"' in text, 'POSE_STUDIO_EXACT_CHANNEL_FRAME_NOT_LIVE'
                           assert 'motion-workshop.js' in text and 'function setBaseFromCurrent(runAfter)' in text, 'POSE_STUDIO_CUSTOM_BASE_NOT_LIVE'
                           assert 'advanceBoundedGesture(dragSession.previousSigned' in text and 'boundPoseChannels(applyMotionDelta(' in text, 'POSE_STUDIO_BOUNDED_EDIT_PIPELINE_NOT_LIVE'
                           assert 'function bakeClip()' in text and 'function commitFrameIfDirty()' in text, 'POSE_STUDIO_BAKE_FRAMES_NOT_LIVE'

@@ -132,6 +132,7 @@ jobs:
           assert 'gizmo.showX=' in pose and 'function clampJointChannels(name)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
           assert 'gizmo.setSpace("local")' in pose and 'gizmo.attach(gizmoProxy)' in pose and 'signedProxyTwistDegrees' in pose, 'POSE_STUDIO_STABLE_PROXY_GESTURE_MISSING'
           assert 'jointStateProfile:"beast-arena/stable-local-channels-v2"' in pose and 'gizmo.rotationAxis[axis]' not in pose, 'POSE_STUDIO_EULER_BRANCH_FIX_MISSING'
+          assert 'dragAxisProfile:"beast-arena/xyz-channel-prefix-v1"' in pose and 'channelFrameQuaternion(selected,dragAxis)' in pose and 'data-drag-axis="x"' in pose and 'data-drag-axis="y"' in pose and 'data-drag-axis="z"' in pose, 'POSE_STUDIO_EXACT_CHANNEL_FRAME_MISSING'
           assert len(pose)<70000, 'POSE_STUDIO_OVERSIZED'
           assert 'motion-workshop.js' in pose and 'function setBaseFromCurrent(runAfter)' in pose
           assert 'function bakeClip()' in pose and 'function openFrame(index)' in pose
