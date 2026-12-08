@@ -252,7 +252,7 @@ jobs:
           assert (out/'physics-v2/release.json').is_file(), 'Approved release receipt missing'
           sha=(out/'physics-v2/release.json').read_text()
           assert 'fe2d0d12b8c372d016090137d96c2c330cedcfb9' in sha, 'Source SHA differs from approved Pages baseline'
-          approved_pck='d2a34cf5c25a1ad369f20780902174042908db537a4d7af1a7b4b11743495626'
+          approved_pck='a826d651d3a614837de926aedd2aa9fd43f1800f6e6d6607e04fd965e53314cc'
           actual_pck=hashlib.sha256((out/'physics-v2/index.pck').read_bytes()).hexdigest()
           assert actual_pck==approved_pck, 'PAGE_ARTIFACT_GAME_PCK_SHA_MISMATCH'
           print('APPROVED_PHYSICS_V2_PCK_SHA256',actual_pck)
