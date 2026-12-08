@@ -22,7 +22,7 @@ export function solveHandIKTarget(side,target,joints,clampBone,mirroredElbows=tr
  if(pole.lengthSq()<.0001)pole.set(0,1,0).addScaledVector(ray,-ray.y);
  pole.normalize();
  const inverseParent=shoulder.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
- const originalShoulder=shoulder.rotation.clone(),originalElbow=elbow.rotation.clone();
+ const originalShoulder=shoulder.quaternion.clone(),originalElbow=elbow.rotation.clone();
  let best=null;
  for(const roll of [-1.4,-.95,-.5,0,.5,.95,1.4]){
   const towards=pole.clone().applyAxisAngle(ray,roll);
@@ -40,12 +40,13 @@ export function solveHandIKTarget(side,target,joints,clampBone,mirroredElbows=tr
   clampBone(side+"Shoulder");
   elbow.rotation.set(0,0,elbowFlex);clampBone(side+"Elbow");
   const miss=wrist.getWorldPosition(new THREE.Vector3()).distanceToSquared(aim);
-  const move=(shoulder.rotation.x-originalShoulder.x)**2+(shoulder.rotation.y-originalShoulder.y)**2+(shoulder.rotation.z-originalShoulder.z)**2;
-  const score=miss+Math.abs(roll)*.0005+move*.0001;
-  if(!best||score<best.score)best={score,shoulder:shoulder.rotation.clone(),elbow:elbow.rotation.z};
+  const move=shoulder.quaternion.angleTo(originalShoulder);
+  const score=miss+Math.abs(roll)*.0005+move*move*.0001;
+  if(!best||score<best.score)best={score,shoulder:shoulder.quaternion.clone(),elbow:elbow.rotation.z};
  }
- if(!best){shoulder.rotation.copy(originalShoulder);elbow.rotation.copy(originalElbow);return {error:Infinity,limited:true};}
- shoulder.rotation.copy(best.shoulder);elbow.rotation.set(0,0,best.elbow);
+ if(!best){shoulder.quaternion.copy(originalShoulder);elbow.rotation.copy(originalElbow);clampBone(side+"Shoulder");clampBone(side+"Elbow");return {error:Infinity,limited:true};}
+ shoulder.quaternion.copy(best.shoulder);clampBone(side+"Shoulder");
+ elbow.rotation.set(0,0,best.elbow);clampBone(side+"Elbow");
  shoulder.updateWorldMatrix(true,true);
  const error=wrist.getWorldPosition(new THREE.Vector3()).distanceTo(target);
  return {error,limited:Math.abs(distance-reach)>.005||error>.11};

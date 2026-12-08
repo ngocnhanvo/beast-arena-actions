@@ -146,6 +146,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { solveHandIKTarget,IK_PROFILE } from "./hand-ik.js";
+import { AXES,makeJointChannels,snapshotChannels,clampChannelTriplet,nearestEulerXYZ,unwrapSignedGesture } from "./rig-stability.js";
 import { POSE_SCHEMA_V2,MOTIONS,FRAME_SIZES,HAND_STYLES,normalizeHands,copyPose,cleanPose,applyMotionDelta,frameAt,clipPoseAt,readClips } from "./motion-workshop.js";
 const byId=(id)=>document.getElementById(id);
 const viewport=byId("view"), status=byId("status");
@@ -378,30 +379,32 @@ const JOINT_LIMITS=Object.freeze({
  leftAnkle:{x:[-50,40],y:[-25,25],z:[-30,30]}
 });
 let jointLimitsEnabled=true;
-const AXES=["x","y","z"];
-function normalizeAngle(deg){
- const value=((deg+180)%360+360)%360-180;
- return value===-180&&deg>0?180:value;
+// Stable local degree channels are authoritative. Repeated pointer drags never
+// re-seed themselves from an equivalent Three.js Euler branch.
+const jointChannels=makeJointChannels(Object.keys(joints));
+function applyJointChannels(name){
+ const c=jointChannels[name];
+ joints[name].rotation.set(THREE.MathUtils.degToRad(c.x),THREE.MathUtils.degToRad(c.y),THREE.MathUtils.degToRad(c.z),"XYZ");
 }
+function clampJointChannels(name){
+ if(!joints[name]||!JOINT_LIMITS[name])return false;
+ const result=clampChannelTriplet(jointChannels[name],JOINT_LIMITS[name],jointLimitsEnabled);
+ Object.assign(jointChannels[name],result.values);applyJointChannels(name);
+ return result.changed;
+}
+// IK/palm helpers may write a quaternion. Convert only through the equivalent
+// XYZ branch closest to the previous canonical channels, then clamp.
 function clampBone(name){
- if(!jointLimitsEnabled||!JOINT_LIMITS[name]||!joints[name])return false;
- const rotation=joints[name].rotation,limit=JOINT_LIMITS[name];
- let changed=false;
- const next={};
- for(const axis of AXES){
-  const original=THREE.MathUtils.radToDeg(rotation[axis]);
-  const normalized=normalizeAngle(original);
-  const [low,high]=limit[axis];
-  const safe=Math.max(low,Math.min(high,normalized));
-  if(Math.abs(safe-original)>0.0001)changed=true;
-  next[axis]=THREE.MathUtils.degToRad(safe);
- }
- if(changed)rotation.set(next.x,next.y,next.z,"XYZ");
- return changed;
+ if(!joints[name]||!JOINT_LIMITS[name])return false;
+ const r=joints[name].rotation,previous=snapshotChannels(jointChannels,name);
+ const base={x:THREE.MathUtils.radToDeg(r.x),y:THREE.MathUtils.radToDeg(r.y),z:THREE.MathUtils.radToDeg(r.z)};
+ const result=nearestEulerXYZ(base,previous,JOINT_LIMITS[name],jointLimitsEnabled);
+ Object.assign(jointChannels[name],result.values);applyJointChannels(name);
+ return result.changed;
 }
 function clampAllBones(){
  let corrected=0;
- for(const name of Object.keys(joints))if(clampBone(name))corrected++;
+ for(const name of Object.keys(joints))if(clampJointChannels(name))corrected++;
  return corrected;
 }
 function updateJointLimitUI(){
@@ -423,70 +426,72 @@ function updateJointLimitUI(){
  byId("selectedPalmControls").hidden=!selected.endsWith("Wrist");
 }
 
-const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSpace("local");gizmo.setSize(.65);
+// TransformControls rotates a disposable proxy, NEVER an anatomical joint.
+// The real joint receives only our canonical local channel, so quaternion/Euler
+// branch changes cannot silently reverse arms or legs after repeated drags.
+const gizmoProxy=new THREE.Group();scene.add(gizmoProxy);
+const gizmo=new TransformControls(cam,renderer.domElement);gizmo.setMode("rotate");gizmo.setSpace("local");gizmo.setSize(.65);gizmo.attach(gizmoProxy);
 const helper=gizmo.getHelper();scene.add(helper);
-// Three.js r180 TransformControls exposes a signed gesture angle and local rotation axis.
-// Store the gesture starting Euler angles so the handle cannot wrap 360° behind a limit.
+let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
 let dragSession=null;
+function syncGizmoProxy(force=false){
+ if(!joints[selected]||(!force&&gizmo.dragging))return;
+ joints[selected].updateWorldMatrix(true,false);
+ joints[selected].getWorldPosition(gizmoProxy.position);
+ joints[selected].getWorldQuaternion(gizmoProxy.quaternion);
+ gizmoProxy.scale.set(1,1,1);gizmoProxy.updateMatrixWorld(true);
+}
+function signedProxyTwistDegrees(current,start,axisWorld){
+ const delta=current.clone().multiply(start.clone().invert()).normalize();
+ const projection=delta.x*axisWorld.x+delta.y*axisWorld.y+delta.z*axisWorld.z;
+ let angle=THREE.MathUtils.radToDeg(2*Math.atan2(projection,delta.w));
+ return ((angle+180)%360+360)%360-180;
+}
 gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
 gizmo.addEventListener("mouseDown",()=>{
  pause();
  const axis=gizmo.axis;
- if(!jointLimitsEnabled||!joints[selected]||!["X","Y","Z"].includes(axis)){dragSession=null;return;}
- const r=joints[selected].rotation;
- dragSession={bone:selected,axis:axis.toLowerCase(),
-  start:{x:THREE.MathUtils.radToDeg(r.x),y:THREE.MathUtils.radToDeg(r.y),z:THREE.MathUtils.radToDeg(r.z)},
+ if(!joints[selected]||!["X","Y","Z"].includes(axis)){dragSession=null;return;}
+ const key=axis.toLowerCase(),startQuaternion=gizmoProxy.quaternion.clone();
+ const localAxis={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}[key];
+ dragSession={bone:selected,axis:key,start:snapshotChannels(jointChannels,selected),
+  startQuaternion,axisWorld:localAxis.applyQuaternion(startQuaternion).normalize(),
   previousSigned:null,total:0};
 });
-gizmo.addEventListener("mouseUp",()=>{dragSession=null;});
+gizmo.addEventListener("mouseUp",()=>{dragSession=null;syncGizmoProxy(true);});
 gizmo.addEventListener("objectChange",()=>{
  pause();
- let stopped=false;
- if(jointLimitsEnabled&&dragSession&&dragSession.bone===selected&&gizmo.axis===dragSession.axis.toUpperCase()){
-  const axis=dragSession.axis;
-  // rotationAxis carries the sign when the in-plane handle faces the opposite camera side.
-  const orientation=Math.sign(gizmo.rotationAxis[axis])||1;
-  const signed=THREE.MathUtils.radToDeg(gizmo.rotationAngle)*orientation;
-  if(Number.isFinite(signed)){
-   if(dragSession.previousSigned===null)dragSession.total=signed;
-   else{
-    // In-plane r180 pointer rotation wraps from +180 to -180; unwrap continuously.
-    let step=signed-dragSession.previousSigned;
-    if(step>180)step-=360;
-    if(step< -180)step+=360;
-    dragSession.total+=step;
-   }
-   dragSession.previousSigned=signed;
-   const wanted=dragSession.start[axis]+dragSession.total;
-   const [low,high]=JOINT_LIMITS[selected][axis];
-   const safe=Math.max(low,Math.min(high,wanted));
-   const r=dragSession.start;
-   joints[selected].rotation.set(THREE.MathUtils.degToRad(r.x),THREE.MathUtils.degToRad(r.y),THREE.MathUtils.degToRad(r.z),"XYZ");
-   joints[selected].rotation[axis]=THREE.MathUtils.degToRad(safe);
-   stopped=Math.abs(wanted-safe)>.001;
-  }
- }
- stopped=clampBone(selected)||stopped;
- markFrameDirty();updateSliders();
- if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn, kéo tiếp sẽ đứng nguyên ở góc tối đa.";
+ if(!dragSession||dragSession.bone!==selected||gizmo.axis!==dragSession.axis.toUpperCase()){syncGizmoProxy(true);return;}
+ const signed=signedProxyTwistDegrees(gizmoProxy.quaternion,dragSession.startQuaternion,dragSession.axisWorld);
+ const unwrapped=unwrapSignedGesture(dragSession.previousSigned,signed,dragSession.total);
+ dragSession.previousSigned=unwrapped.previous;dragSession.total=unwrapped.total;
+ const axis=dragSession.axis,wanted=dragSession.start[axis]+dragSession.total;
+ const bounds=jointLimitsEnabled?JOINT_LIMITS[selected][axis]:[-180,180];
+ const safe=Math.max(bounds[0],Math.min(bounds[1],wanted));
+ Object.assign(jointChannels[selected],dragSession.start);jointChannels[selected][axis]=safe;applyJointChannels(selected);
+ const stopped=Math.abs(wanted-safe)>.001;
+ markFrameDirty();updateSliders();syncGizmoProxy(true);
+ if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn; kéo tiếp không đổi chiều hoặc wrap sang phía ngược.";
 });
-let selected="rightShoulder",userDrag=false,playing=false,action="idle",phase=.25,last=performance.now(),speed=1;
-function chooseJoint(name){if(!joints[name])return;dragSession=null;selected=name;gizmo.attach(joints[name]);byId("joint").value=name;updateJointLimitUI();updateSliders();status.textContent="Đang chỉnh "+names[name]+" — kéo vòng tròn màu hoặc dùng 3 thanh xoay.";}
+function chooseJoint(name){
+ if(!joints[name])return;dragSession=null;selected=name;syncGizmoProxy(true);gizmo.attach(gizmoProxy);
+ byId("joint").value=name;updateJointLimitUI();updateSliders();
+ status.textContent="Đang chỉnh "+names[name]+" — vòng xoay dùng góc giải phẫu ổn định, không đọc ngược Euler từ model.";
+}
 chooseJoint(selected);
 function updateSliders(){
- const r=joints[selected].rotation;
+ const c=jointChannels[selected];
  for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]]){
-  const n=Math.round(THREE.MathUtils.radToDeg(r[key]));
-  byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";
+  const n=Math.round(c[key]);byId("rot"+suffix).value=n;byId("val"+suffix).textContent=n+"°";
  }
- updateSelectedPalmStatus();
+ if(!gizmo.dragging)syncGizmoProxy();updateSelectedPalmStatus();
 }
 function updateSelectedPalmStatus(){
  if(!selected.endsWith("Wrist"))return;
  const side=selected.startsWith("right")?"right":"left",wrist=joints[selected];
  wrist.updateWorldMatrix(true,false);
  const worldPalm=palmNormalLocal(side).applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion()));
- const x=Math.round(THREE.MathUtils.radToDeg(wrist.rotation.x));
+ const x=Math.round(jointChannels[selected].x);
  const face=worldPalm.y>.75?"đang ngửa":worldPalm.y<-.75?"đang úp":"đang nghiêng";
  const [min,max]=jointLimitsEnabled?JOINT_LIMITS[selected].x:[-180,180];
  const hit=x<=min||x>=max;
@@ -515,8 +520,8 @@ byId("jointLimits").addEventListener("change",e=>{
 });
 function setBone(name,x=0,y=0,z=0){
  if(!joints[name])return false;
- joints[name].rotation.set(THREE.MathUtils.degToRad(x),THREE.MathUtils.degToRad(y),THREE.MathUtils.degToRad(z));
- return clampBone(name);
+ Object.assign(jointChannels[name],{x,y,z});
+ return clampJointChannels(name);
 }
 function resetAll(){for(const name of Object.keys(joints))setBone(name);spine.scale.set(1,1,1);root.position.y=1.25;}
 function guardPose(){
@@ -566,7 +571,7 @@ let customBasePose=null,customClips=Object.create(null),activeFrame=0,dirtyFrame
 const jointNames=Object.keys(joints);
 function grabPose(){
  const bones=Object.create(null);
- for(const [id,joint] of Object.entries(joints))bones[id]=[joint.rotation.x,joint.rotation.y,joint.rotation.z].map(v=>THREE.MathUtils.radToDeg(v));
+ for(const id of Object.keys(joints)){const c=jointChannels[id];bones[id]=[c.x,c.y,c.z];}
  return {bones,rootY:root.position.y,spineScale:spine.scale.toArray(),hands:normalizeHands(currentHands)};
 }
 function restorePose(snapshot,sync=true){
@@ -595,7 +600,7 @@ function drawMotion(t){if(customBasePose)restorePose(motionPose(action,t));else 
 function setPhase(t){
  phase=((t%1)+1)%1;byId("phase").value=Math.round(phase*100);byId("phaseVal").textContent=Math.round(phase*100)+"%";
 }
-function pause(){playing=false;byId("play").textContent="▶ Xem động tác";helper.visible=true;}
+function pause(){playing=false;byId("play").textContent="▶ Xem động tác";helper.visible=true;syncGizmoProxy();}
 function play(){
  commitFrameIfDirty();playing=true;byId("play").textContent="Ⅱ Tạm dừng";helper.visible=false;
  if(customBasePose)status.textContent="▶ Đang chạy "+action+" từ pose ông đã đặt làm gốc; không reset về preset cũ.";
@@ -706,9 +711,9 @@ byId("phase").addEventListener("input",e=>{
 byId("speed").addEventListener("input",e=>{speed=Number(e.target.value);byId("speedVal").textContent=speed.toFixed(2).replace(/0$/,"")+"×";});
 byId("joint").addEventListener("change",e=>{pause();chooseJoint(e.target.value);});
 for(const [suffix,key] of [["X","x"],["Y","y"],["Z","z"]])byId("rot"+suffix).addEventListener("input",e=>{
- pause();joints[selected].rotation[key]=THREE.MathUtils.degToRad(Number(e.target.value));
- const stopped=clampBone(selected);markFrameDirty();updateSliders();
- if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; tắt khóa để xoay tự do.";
+ pause();jointChannels[selected][key]=Number(e.target.value);
+ const stopped=clampJointChannels(selected);markFrameDirty();updateSliders();
+ if(stopped)status.textContent="⛔ "+names[selected]+": đã chạm giới hạn; góc không wrap sang phía ngược.";
 });
 byId("resetJoint").addEventListener("click",()=>{pause();setBone(selected);markFrameDirty();updateSliders();});
 // The palm direction uses the ANATOMICAL inner surface from the same local
@@ -719,9 +724,9 @@ function setPalmFacing(side,direction){
  const name=side+"Wrist",wrist=joints[name];
  if(!wrist||!["up","neutral","down"].includes(direction))return;
  pause();chooseJoint(name);
- const rotation=wrist.rotation;
- const otherY=rotation.y,otherZ=rotation.z;
- const currentX=THREE.MathUtils.radToDeg(rotation.x);
+ const channels=jointChannels[name];
+ const otherY=THREE.MathUtils.degToRad(channels.y),otherZ=THREE.MathUtils.degToRad(channels.z);
+ const currentX=channels.x;
  let wanted=0,clipped=false;
  if(direction!=="neutral"){
   wrist.parent.updateWorldMatrix(true,false);
@@ -956,7 +961,8 @@ byId("save").addEventListener("click",()=>{
  const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
   pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
    armFrameProfile:mirroredElbows?ARM_FRAME_PROFILE:LEGACY_ARM_FRAME_PROFILE,
-  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v3",
+  jointStateProfile:"beast-arena/stable-local-channels-v1",
+  jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v4-stable-channels",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
  download("beast-arena-custom-clip-DRAFT.json",JSON.stringify(data,null,2),"application/json");

@@ -129,13 +129,16 @@ jobs:
           assert 'data:image/png;base64' not in pose and 'iVBORw0KGgo' not in pose
           assert 'beast-arena/pose-studio-3d-v1' in pose and 'three@0.180.0' in pose
           assert 'id="jointLimits" checked' in pose and 'const JOINT_LIMITS=' in pose and 'function clampBone(name)' in pose
-          assert 'gizmo.showX=' in pose and 'const stopped=clampBone(selected)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
-          assert 'gizmo.setSpace("local")' in pose and 'dragSession.start[axis]+dragSession.total' in pose and 'if(step>180)step-=360' in pose, 'POSE_STUDIO_HARD_STOP_GESTURE_NOT_IMPLEMENTED'
+          assert 'gizmo.showX=' in pose and 'function clampJointChannels(name)' in pose, 'POSE_STUDIO_JOINT_HARD_STOP_MISSING'
+          assert 'gizmo.setSpace("local")' in pose and 'gizmo.attach(gizmoProxy)' in pose and 'signedProxyTwistDegrees' in pose, 'POSE_STUDIO_STABLE_PROXY_GESTURE_MISSING'
+          assert 'jointStateProfile:"beast-arena/stable-local-channels-v1"' in pose and 'gizmo.rotationAxis[axis]' not in pose, 'POSE_STUDIO_EULER_BRANCH_FIX_MISSING'
           assert len(pose)<70000, 'POSE_STUDIO_OVERSIZED'
           assert 'motion-workshop.js' in pose and 'function setBaseFromCurrent(runAfter)' in pose
           assert 'function bakeClip()' in pose and 'function openFrame(index)' in pose
           assert 'function commitFrameIfDirty()' in pose and 'function exportMotionSheet(tile,name,count)' in pose
           motion=Path('static/pose-studio/motion-workshop.js').read_text()
+          stability=Path('static/pose-studio/rig-stability.js').read_text()
+          assert 'DO NOT wrap 190 -> -170' in stability and 'nearestEulerXYZ' in stability and 'unwrapSignedGesture' in stability, 'POSE_STUDIO_STABLE_CHANNEL_MODULE_MISSING'
           assert 'export function applyMotionDelta' in motion and 'export function clipPoseAt' in motion
           assert 'export function readClips' in motion and len(motion)<8000
           assert 'HAND_STYLES=Object.freeze([' in motion and 'export function normalizeHands(raw)' in motion and 'out.hands=normalizeHands(' in motion, 'POSE_STUDIO_HANDS_MATH_MISSING'
@@ -241,6 +244,7 @@ jobs:
           shutil.copyfile('static/pose-studio/index.html',pose_dest/'index.html')
           shutil.copyfile('static/pose-studio/motion-workshop.js',pose_dest/'motion-workshop.js')
           shutil.copyfile('static/pose-studio/hand-ik.js',pose_dest/'hand-ik.js')
+          shutil.copyfile('static/pose-studio/rig-stability.js',pose_dest/'rig-stability.js')
           assert (pose_dest/'index.html').stat().st_size>10000
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
