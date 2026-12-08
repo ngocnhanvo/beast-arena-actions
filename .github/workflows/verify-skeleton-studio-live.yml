@@ -39,8 +39,9 @@ jobs:
                           assert 'id="jointLimits" checked' in text and 'const JOINT_LIMITS=' in text, 'POSE_STUDIO_JOINT_SWITCH_NOT_LIVE'
                           assert 'gizmo.showX=' in text and 'function clampJointChannels(name)' in text, 'POSE_STUDIO_JOINT_HARD_STOP_NOT_LIVE'
                           assert 'gizmo.setSpace("local")' in text and 'gizmo.attach(gizmoProxy)' in text and 'signedProxyTwistDegrees' in text, 'POSE_STUDIO_STABLE_PROXY_GESTURE_NOT_LIVE'
-                          assert 'jointStateProfile:"beast-arena/stable-local-channels-v1"' in text and 'gizmo.rotationAxis[axis]' not in text, 'POSE_STUDIO_EULER_BRANCH_FIX_NOT_LIVE'
+                          assert 'jointStateProfile:"beast-arena/stable-local-channels-v2"' in text and 'gizmo.rotationAxis[axis]' not in text, 'POSE_STUDIO_EULER_BRANCH_FIX_NOT_LIVE'
                           assert 'motion-workshop.js' in text and 'function setBaseFromCurrent(runAfter)' in text, 'POSE_STUDIO_CUSTOM_BASE_NOT_LIVE'
+                          assert 'advanceBoundedGesture(dragSession.previousSigned' in text and 'boundPoseChannels(applyMotionDelta(' in text, 'POSE_STUDIO_BOUNDED_EDIT_PIPELINE_NOT_LIVE'
                           assert 'function bakeClip()' in text and 'function commitFrameIfDirty()' in text, 'POSE_STUDIO_BAKE_FRAMES_NOT_LIVE'
                           assert 'byId("playFromCurrent")' in text and 'byId("saveFrame")' in text and 'byId("clearFrame")' in text, 'POSE_STUDIO_FRAME_UI_NOT_LIVE'
                           assert 'id="handRight"' in text and 'id="handLeft"' in text and 'function makeHandVariant(wrist,side,dir,style)' in text, 'POSE_STUDIO_HAND_PRESETS_NOT_LIVE'
@@ -66,12 +67,13 @@ jobs:
                           text=body.decode('utf-8')
                           assert 'export function solveHandIKTarget' in text and 'max=L1+L2-.002' in text and 'for(const roll of' in text, 'POSE_STUDIO_HAND_IK_MODULE_NOT_LIVE'
                           assert 'const L1=origin.distanceTo(' in text and 'mirroredElbows)?sideways.multiplyScalar(sign):sideways' in text, 'POSE_STUDIO_NEW_HINGE_IK_NOT_LIVE'
+                          assert 'channels.project(shoulderName,q,originalS,maxStep)' in text and 'channels.write(shoulderName,best.s)' in text, 'POSE_STUDIO_IK_TRANSACTION_NOT_LIVE'
                       elif name=='pose_stability':
                           text=body.decode('utf-8')
-                          assert 'DO NOT wrap 190 -> -170' in text and 'nearestEulerXYZ' in text and 'unwrapSignedGesture' in text, 'POSE_STUDIO_STABLE_CHANNEL_MODULE_NOT_LIVE'
+                          assert 'DO NOT wrap 190 -> -170' in text and 'nearestEulerXYZ' in text and 'advanceBoundedGesture' in text and 'limitChannelStep' in text, 'POSE_STUDIO_STABLE_CHANNEL_MODULE_NOT_LIVE'
                       elif name=='pose_motion':
                           text=body.decode('utf-8')
-                          assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
+                          assert 'export function applyMotionDelta' in text and 'export function clipPoseAt' in text and 'export function readClips' in text and 'turn(' not in text, 'POSE_STUDIO_MOTION_MATH_NOT_LIVE'
                           assert 'fetch(' not in text and 'data:image/' not in text, 'POSE_STUDIO_MOTION_SOURCE_UNSAFE'
                           assert 'HAND_STYLES=Object.freeze([' in text and 'export function normalizeHands(raw)' in text and 'out.hands=normalizeHands(' in text, 'POSE_STUDIO_HAND_MATH_NOT_LIVE'
                       elif name=='editor':

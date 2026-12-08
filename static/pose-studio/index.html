@@ -146,7 +146,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { solveHandIKTarget,IK_PROFILE } from "./hand-ik.js";
-import { AXES,makeJointChannels,snapshotChannels,clampChannelTriplet,nearestEulerXYZ,unwrapSignedGesture } from "./rig-stability.js";
+import { AXES,makeJointChannels,snapshotChannels,clampChannelTriplet,nearestEulerXYZ,advanceBoundedGesture,limitChannelStep } from "./rig-stability.js";
 import { POSE_SCHEMA_V2,MOTIONS,FRAME_SIZES,HAND_STYLES,normalizeHands,copyPose,cleanPose,applyMotionDelta,frameAt,clipPoseAt,readClips } from "./motion-workshop.js";
 const byId=(id)=>document.getElementById(id);
 const viewport=byId("view"), status=byId("status");
@@ -392,16 +392,22 @@ function clampJointChannels(name){
  Object.assign(jointChannels[name],result.values);applyJointChannels(name);
  return result.changed;
 }
-// IK/palm helpers may write a quaternion. Convert only through the equivalent
-// XYZ branch closest to the previous canonical channels, then clamp.
-function clampBone(name){
- if(!joints[name]||!JOINT_LIMITS[name])return false;
- const r=joints[name].rotation,previous=snapshotChannels(jointChannels,name);
+// Quaternion projection is pure; solver trials cannot alter the reference pose.
+function projectJointQuaternion(name,q,previous,maxStep=Infinity){
+ const r=new THREE.Euler().setFromQuaternion(q,"XYZ");
  const base={x:THREE.MathUtils.radToDeg(r.x),y:THREE.MathUtils.radToDeg(r.y),z:THREE.MathUtils.radToDeg(r.z)};
  const result=nearestEulerXYZ(base,previous,JOINT_LIMITS[name],jointLimitsEnabled);
- Object.assign(jointChannels[name],result.values);applyJointChannels(name);
- return result.changed;
+ return clampChannelTriplet(limitChannelStep(previous,result.values,maxStep),JOINT_LIMITS[name],jointLimitsEnabled).values;
 }
+function writeJointChannels(name,values){
+ Object.assign(jointChannels[name],values);return clampJointChannels(name);
+}
+const ikChannels={
+ read:name=>snapshotChannels(jointChannels,name),
+ project:projectJointQuaternion,
+ bound:(name,desired,previous,maxStep)=>clampChannelTriplet(limitChannelStep(previous,clampChannelTriplet(desired,JOINT_LIMITS[name],jointLimitsEnabled).values,maxStep),JOINT_LIMITS[name],jointLimitsEnabled).values,
+ write:writeJointChannels
+};
 function clampAllBones(){
  let corrected=0;
  for(const name of Object.keys(joints))if(clampJointChannels(name))corrected++;
@@ -447,7 +453,10 @@ function signedProxyTwistDegrees(current,start,axisWorld){
  let angle=THREE.MathUtils.radToDeg(2*Math.atan2(projection,delta.w));
  return ((angle+180)%360+360)%360-180;
 }
-gizmo.addEventListener("dragging-changed",(event)=>{orbit.enabled=!event.value;userDrag=event.value;});
+gizmo.addEventListener("dragging-changed",event=>{
+ orbit.enabled=!event.value;userDrag=event.value;
+ if(!event.value){dragSession=null;syncGizmoProxy(true);}
+});
 gizmo.addEventListener("mouseDown",()=>{
  pause();
  const axis=gizmo.axis;
@@ -456,21 +465,20 @@ gizmo.addEventListener("mouseDown",()=>{
  const localAxis={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}[key];
  dragSession={bone:selected,axis:key,start:snapshotChannels(jointChannels,selected),
   startQuaternion,axisWorld:localAxis.applyQuaternion(startQuaternion).normalize(),
-  previousSigned:null,total:0};
+  previousSigned:0};
 });
-gizmo.addEventListener("mouseUp",()=>{dragSession=null;syncGizmoProxy(true);});
+gizmo.addEventListener("mouseUp",()=>{dragSession=null;});
 gizmo.addEventListener("objectChange",()=>{
  pause();
- if(!dragSession||dragSession.bone!==selected||gizmo.axis!==dragSession.axis.toUpperCase()){syncGizmoProxy(true);return;}
+ if(!dragSession||dragSession.bone!==selected||gizmo.axis!==dragSession.axis.toUpperCase())return;
  const signed=signedProxyTwistDegrees(gizmoProxy.quaternion,dragSession.startQuaternion,dragSession.axisWorld);
- const unwrapped=unwrapSignedGesture(dragSession.previousSigned,signed,dragSession.total);
- dragSession.previousSigned=unwrapped.previous;dragSession.total=unwrapped.total;
- const axis=dragSession.axis,wanted=dragSession.start[axis]+dragSession.total;
- const bounds=jointLimitsEnabled?JOINT_LIMITS[selected][axis]:[-180,180];
- const safe=Math.max(bounds[0],Math.min(bounds[1],wanted));
- Object.assign(jointChannels[selected],dragSession.start);jointChannels[selected][axis]=safe;applyJointChannels(selected);
- const stopped=Math.abs(wanted-safe)>.001;
- markFrameDirty();updateSliders();syncGizmoProxy(true);
+ const axis=dragSession.axis,bounds=jointLimitsEnabled?JOINT_LIMITS[selected][axis]:[-180,180];
+ const next=advanceBoundedGesture(dragSession.previousSigned,signed,jointChannels[selected][axis],bounds);
+ dragSession.previousSigned=next.previous;
+ jointChannels[selected][axis]=next.value;applyJointChannels(selected);
+ const stopped=next.limited;
+ // TransformControls owns the proxy until mouseUp; do not move its reference mid-drag.
+ markFrameDirty();updateSliders();
  if(stopped)status.textContent="⛔ "+names[selected]+": chạm giới hạn; kéo tiếp không đổi chiều hoặc wrap sang phía ngược.";
 });
 function chooseJoint(name){
@@ -590,11 +598,18 @@ function samplePreset(name,t){
  return sample;
 }
 function currentClip(){return customClips[action]||null;}
+function boundPoseChannels(pose){
+ for(const [id,a] of Object.entries(pose.bones)){
+  const c=clampChannelTriplet({x:a[0],y:a[1],z:a[2]},JOINT_LIMITS[id],jointLimitsEnabled).values;
+  pose.bones[id]=[c.x,c.y,c.z];
+ }
+ return pose;
+}
 function motionPose(name,t){
  if(!customBasePose)return samplePreset(name,t);
  const clip=customClips[name];
- if(clip)return clipPoseAt(clip,t);
- return applyMotionDelta(customBasePose,samplePreset(name,t),samplePreset(name,0));
+ if(clip)return boundPoseChannels(clipPoseAt(clip,t));
+ return boundPoseChannels(applyMotionDelta(customBasePose,samplePreset(name,t),samplePreset(name,0)));
 }
 function drawMotion(t){if(customBasePose)restorePose(motionPose(action,t));else poseFor(action,t);}
 function setPhase(t){
@@ -764,8 +779,7 @@ function setPalmFacing(side,direction){
    clipped=true;
   }
  }
- wrist.rotation.set(THREE.MathUtils.degToRad(wanted),otherY,otherZ,"XYZ");
- clipped=clampBone(name)||clipped;
+ clipped=writeJointChannels(name,{x:wanted,y:channels.y,z:channels.z})||clipped;
  markFrameDirty();updateSliders();
  wrist.updateWorldMatrix(true,false);
  const type=currentHands[side],sideLabel=side==="left"?"Tay trái":"Tay phải";
@@ -837,16 +851,15 @@ function syncHandIKHandles(){
   handIKHandles[side].quaternion.copy(cam.quaternion);
  }
 }
-function applyHandIK(side,target,desiredHandWorld){
- const wrist=joints[side+"Wrist"];
+function applyHandIK(side,target,desiredHandWorld,maxStep=Infinity){
+ const name=side+"Wrist",wrist=joints[name];
  const requested=desiredHandWorld||wrist.getWorldQuaternion(new THREE.Quaternion());
- const result=solveHandIKTarget(side,target,joints,clampBone,mirroredElbows);
+ const before=ikChannels.read(name);
+ const result=solveHandIKTarget(side,target,joints,ikChannels,mirroredElbows,maxStep);
  if(byId("ikKeepHandFacing").checked&&Number.isFinite(result.error)){
-  // Preserve world hand facing only as far as the existing wrist limits allow.
   const parentWorld=wrist.parent.getWorldQuaternion(new THREE.Quaternion());
   const desiredLocal=parentWorld.invert().multiply(requested);
-  wrist.rotation.setFromQuaternion(desiredLocal,"XYZ");
-  clampBone(side+"Wrist");
+  ikChannels.write(name,ikChannels.project(name,desiredLocal,before,maxStep));
   wrist.updateWorldMatrix(true,false);
   result.handTurnLimited=wrist.getWorldQuaternion(new THREE.Quaternion()).angleTo(requested)>THREE.MathUtils.degToRad(20);
  }
@@ -854,7 +867,10 @@ function applyHandIK(side,target,desiredHandWorld){
  return result;
 }
 function setHandIKMode(value){
- pause();handIKEnabled=!!value;handIKDrag=null;
+ pause();
+ const pointer=handIKDrag?.pointerId;handIKDrag=null;
+ if(pointer!==undefined&&renderer.domElement.hasPointerCapture(pointer))renderer.domElement.releasePointerCapture(pointer);
+ handIKEnabled=!!value;
  byId("ikEnabled").checked=handIKEnabled;orbit.enabled=true;
  gizmo.enabled=!handIKEnabled;helper.visible=!handIKEnabled;syncHandIKHandles();
  const message=handIKEnabled?"IK bật: kéo vòng xanh ở tay phải / cam ở tay trái hoặc kéo nắm đấm.":"IK tắt: pose đã chỉnh vẫn giữ nguyên.";
@@ -888,7 +904,7 @@ function updateIKRay(e){
  ikRay.setFromCamera(ikMouse,cam);
 }
 function onHandIKPointerDown(e){
- if(!handIKEnabled||playing||e.button!==0)return;
+ if(!handIKEnabled||playing||handIKDrag||e.button!==0)return;
  syncHandIKHandles();updateIKRay(e);
  const markerHit=ikRay.intersectObjects([handIKHandles.right,handIKHandles.left],false);
  let side=markerHit[0]?.object.userData.ikSide;
@@ -919,7 +935,7 @@ function onHandIKPointerMove(e){
  e.preventDefault();e.stopImmediatePropagation();updateIKRay(e);
  const point=ikRay.ray.intersectPlane(handIKDrag.plane,new THREE.Vector3());
  if(!point)return;
- const result=applyHandIK(handIKDrag.side,point.add(handIKDrag.offset),handIKDrag.worldHand);
+ const result=applyHandIK(handIKDrag.side,point.add(handIKDrag.offset),handIKDrag.worldHand,18);
  byId("ikStatus").textContent=(handIKDrag.side==="right"?"Tay phải":"Tay trái")+
   (result.limited?" · đã chạm giới hạn, không kéo giãn hoặc bẻ ngược.":" · đang gập theo mục tiêu.")+
   (result.handTurnLimited?" Cổ tay không giữ được hoàn toàn hướng bàn tay.":"")+
@@ -936,6 +952,7 @@ renderer.domElement.addEventListener("pointerdown",onHandIKPointerDown,true);
 renderer.domElement.addEventListener("pointermove",onHandIKPointerMove,true);
 renderer.domElement.addEventListener("pointerup",onHandIKPointerUp,true);
 renderer.domElement.addEventListener("pointercancel",onHandIKPointerUp,true);
+renderer.domElement.addEventListener("lostpointercapture",onHandIKPointerUp,true);
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let start=null;
 renderer.domElement.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener("pointerup",e=>{
@@ -961,7 +978,7 @@ byId("save").addEventListener("click",()=>{
  const data={schema:POSE_SCHEMA_V2,source:"procedural-mannequin-draft",ownerApproved:false,
   pose:action,bones:current.bones,currentPose:current,phase,rigProfile:RIG_PROFILE,
    armFrameProfile:mirroredElbows?ARM_FRAME_PROFILE:LEGACY_ARM_FRAME_PROFILE,
-  jointStateProfile:"beast-arena/stable-local-channels-v1",
+  jointStateProfile:"beast-arena/stable-local-channels-v2",
   jointLimitsEnabled,jointLimitsProfile:"beast-arena/anatomical-limits-v4-stable-channels",
   workshop:{basePose:customBasePose,clips:customClips,frameCount:Number(byId("frameCount").value),activeFrame},
   notes:"Pose+motion+keyframe overrides; review-only. Import keeps current joint-lock preference."};
@@ -978,8 +995,7 @@ byId("loadFile").addEventListener("change",async e=>{
   pause();
   const rejectedRig=data.rigProfile===REJECTED_RIG_PROFILE;
   const legacyFile=data.armFrameProfile!==ARM_FRAME_PROFILE;
-  // Old JSON has no armFrameProfile: use exact legacy FK without rewriting angles.
-  setArmFrameMode(!legacyFile);
+  // Validate the file before changing the active arm frame.
   let repaired=0;
   const restoreOldPose=pose=>{
    if(rejectedRig&&restoreRejectedRightElbow(pose))repaired++;
@@ -997,6 +1013,7 @@ byId("loadFile").addEventListener("change",async e=>{
    const nextCurrent=restoreOldPose(cleanPose(data.currentPose,jointNames));
    const nextAction=MOTIONS.includes(data.pose)?data.pose:"idle";
    const count=FRAME_SIZES.includes(w.frameCount)?w.frameCount:12;
+   setArmFrameMode(!legacyFile);
    customBasePose=nextBase;customClips=nextClips;action=nextAction;
    byId("frameCount").value=String(count);const clip=currentClip();
    activeFrame=clip?Math.max(0,Math.min(clip.frames.length-1,Number(w.activeFrame)||0)):0;
@@ -1013,6 +1030,7 @@ byId("loadFile").addEventListener("change",async e=>{
     bones[name]=angles;
    }
    const cleaned=restoreOldPose(cleanPose({...old,bones,hands:{right:"fist",left:"fist"}},jointNames));
+   setArmFrameMode(!legacyFile);
    customBasePose=null;customClips=Object.create(null);activeFrame=0;dirtyFrame=false;
    action="idle";setPhase(0);restorePose(cleaned);
   }

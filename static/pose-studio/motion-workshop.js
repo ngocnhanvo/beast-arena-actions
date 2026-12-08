@@ -15,7 +15,7 @@ export function normalizeHands(raw){
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const finite=(v,a,b)=>typeof v==="number"&&Number.isFinite(v)&&v>=a&&v<=b;
-const turn=deg=>((deg+180)%360+360)%360-180;
+// Authored bounded joint channels are not circular headings.
 export function copyPose(p){
  return {bones:Object.fromEntries(Object.entries(p.bones).map(([key,v])=>[key,v.slice()])),rootY:p.rootY,spineScale:p.spineScale.slice(),hands:normalizeHands(p.hands)};
 }
@@ -34,7 +34,7 @@ export function cleanPose(value,names){
 export function applyMotionDelta(base,at,reference){
  const pose=copyPose(base);
  for(const id of Object.keys(pose.bones))
-  for(let axis=0;axis<3;axis++)pose.bones[id][axis]=base.bones[id][axis]+turn(at.bones[id][axis]-reference.bones[id][axis]);
+  for(let axis=0;axis<3;axis++)pose.bones[id][axis]=base.bones[id][axis]+(at.bones[id][axis]-reference.bones[id][axis]);
  pose.rootY=base.rootY+(at.rootY-reference.rootY);
  pose.spineScale=base.spineScale.map((s,i)=>s+(at.spineScale[i]-reference.spineScale[i]));
  return pose;
@@ -43,7 +43,7 @@ export function blendPose(a,b,blend){
  const t=clamp(blend,0,1);
  const out=copyPose(a);
  for(const id of Object.keys(out.bones))
-  for(let axis=0;axis<3;axis++)out.bones[id][axis]=a.bones[id][axis]+turn(b.bones[id][axis]-a.bones[id][axis])*t;
+  for(let axis=0;axis<3;axis++)out.bones[id][axis]=a.bones[id][axis]+(b.bones[id][axis]-a.bones[id][axis])*t;
  out.rootY=a.rootY+(b.rootY-a.rootY)*t;
  out.spineScale=a.spineScale.map((s,i)=>s+(b.spineScale[i]-s)*t);
  // Mesh shape is a discrete keyframe channel, never geometrically interpolated.
