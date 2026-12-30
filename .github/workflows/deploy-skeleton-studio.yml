@@ -274,6 +274,23 @@ jobs:
           shutil.copyfile('static/pose-studio/motion-workshop.js',pose_dest/'motion-workshop.js')
           shutil.copyfile('static/pose-studio/hand-ik.js',pose_dest/'hand-ik.js')
           shutil.copyfile('static/pose-studio/rig-stability.js',pose_dest/'rig-stability.js')
+          # Owner explicitly approved this public ESC static review ONLY; no game/private source.
+          esc_src=Path('static/pose-studio/esc')
+          esc_dest=pose_dest/'esc';esc_dest.mkdir(exist_ok=True)
+          allowed={
+              'index.html':'7a958a4c38621e1a274a7f4768996c6300d166d63307045746cdc8e1d105d6e3',
+              'bundle.js':'6053bbd95288bca940e190e971f20d1003f3878ecb2d31f94f926630f0f226bf',
+              'ESC_TPose_Static_2K.glb':'ab361dbbd3d12f94ac630b5479adb5e371860df21e6e3a1127e9b36b0bf930b1',
+              'THREE-LICENSE.txt':'bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601'
+          }
+          assert {f.name for f in esc_src.iterdir()}==set(allowed), 'UNAPPROVED_ESC_FILES'
+          for name,digest in allowed.items():
+              src=esc_src/name
+              assert src.is_file() and not src.is_symlink()
+              assert hashlib.sha256(src.read_bytes()).hexdigest()==digest, 'ESC_ASSET_DRIFT:'+name
+              shutil.copyfile(src,esc_dest/name)
+          assert hashlib.sha256((out/'physics-v2/index.pck').read_bytes()).hexdigest()==approved_pck
+          print('PUBLIC_ESC_TPOSE_STATIC_REVIEW_READY')
           assert (pose_dest/'index.html').stat().st_size>10000
           assert (out/'physics-v2/index.pck').stat().st_size==before
           assert (dest/'index.html').read_text().startswith('<!doctype html>')
