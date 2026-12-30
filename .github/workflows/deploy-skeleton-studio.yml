@@ -255,7 +255,13 @@ jobs:
           assert (out/'physics-v2/release.json').is_file(), 'Approved release receipt missing'
           sha=(out/'physics-v2/release.json').read_text()
           assert 'fe2d0d12b8c372d016090137d96c2c330cedcfb9' in sha, 'Source SHA differs from approved Pages baseline'
-          approved_pck='a826d651d3a614837de926aedd2aa9fd43f1800f6e6d6607e04fd965e53314cc'
+          # Refresh run 52684051741 re-exported the SAME approved immutable source
+          # and passed canonical browser QA. Pin the exact bytes currently live,
+          # independently downloaded + SHA256 verified. Never accept arbitrary PCK.
+          approved_pck='f25b7655ed014983385172fc62c519b913ba6487053dfe330f5f25330ef13d4e'
+          receipt=json.loads(sha)
+          assert receipt['source_sha']=='fe2d0d12b8c372d016090137d96c2c330cedcfb9'
+          assert receipt['build_run_id']=='52684051741' and receipt['pack_sha256']==approved_pck, 'LIVE_APPROVED_RECEIPT_MISMATCH'
           actual_pck=hashlib.sha256((out/'physics-v2/index.pck').read_bytes()).hexdigest()
           assert actual_pck==approved_pck, 'PAGE_ARTIFACT_GAME_PCK_SHA_MISMATCH'
           print('APPROVED_PHYSICS_V2_PCK_SHA256',actual_pck)
